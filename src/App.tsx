@@ -73,7 +73,7 @@ const CEREMONY_TIMELINE = [
     date: 'Forever',
     title: 'A Lifetime of Memories',
     description:
-      'Stepping out of DAV Khagaul with blessings, custom magazines, and bonds that last a lifetime.'
+      'Stepping out of DAV Khagaul with blessings, and bonds that last a lifetime.'
   }
 ];
 
@@ -285,7 +285,7 @@ function downloadSouvenirPassImage(student: any) {
   ctx.fillStyle = '#E2E8F0';
   ctx.font = '17px sans-serif';
   ctx.fillText(
-    'No stress! Bringing this pass is not required — just a fun keepsake while your custom magazines print.',
+    'No stress! Bringing this pass is not required — just a fun keepsake while we wait for you.',
     96,
     572
   );
@@ -711,7 +711,7 @@ function UnlockMemoriesPassCard({ student, onUpdateAttendance }) {
           <strong className="text-[#FFFDF7]">
             No stress — bringing this pass is not necessary!
           </strong>{' '}
-          We are printing custom batch magazines with your photos and memories,
+          We are welcoming with you,regardless,
           so you don’t need to print or carry this to the ceremony. Download it
           just as a fun digital keepsake!
         </p>
@@ -1005,7 +1005,7 @@ function HomePage({ onNavigate }) {
             />
 
             <span className="inline-block text-xs font-bold uppercase tracking-[0.2em] text-[#D4AF37] mb-3">
-              RSVP &amp; Custom Batch Magazine
+              RSVP &amp;
             </span>
 
             <h2 className="font-serif-display text-3xl sm:text-4xl md:text-5xl font-bold text-[#F8FAFC] mb-4">
@@ -1017,7 +1017,7 @@ function HomePage({ onNavigate }) {
               <span className="text-[#F5E1A4] font-medium">
                 2 memorable photos
               </span>{' '}
-              for our custom batch magazine and Wall of Memories.
+              for photos.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-4">
@@ -1302,8 +1302,8 @@ function ConfirmationFormPage({
               </h1>
 
               <p className="text-sm sm:text-base text-slate-300 max-w-lg mx-auto">
-                Your photos and playlist pick are locked in for our custom
-                batch magazine &amp; Blessing Ceremony!
+                Your photos and playlist pick are locked in for our
+                &amp; Blessing Ceremony!
               </p>
             </div>
 
@@ -1345,7 +1345,7 @@ function ConfirmationFormPage({
               <p className="text-xs sm:text-sm text-slate-300">
                 Please fill in all fields marked with{' '}
                 <span className="text-[#D4AF37] font-bold">*</span> so we can
-                include your photos in our custom batch magazine and feature
+                feature
                 your song.
               </p>
             </div>
@@ -1638,7 +1638,7 @@ function ConfirmationFormPage({
                   <h2 className="text-base font-semibold text-[#F8FAFC] flex items-center gap-2">
                     <ImageIcon className="w-4 h-4 text-[#D4AF37]" />
                     <span>
-                      2 Compulsory Photos for Custom Batch Magazine{' '}
+                      2 Compulsory Photos{' '}
                       <span className="text-[#D4AF37]">*</span>
                     </span>
                   </h2>
@@ -2084,8 +2084,8 @@ function OrganizerDashboardPage({
                 Organizer Dashboard
               </h1>
               <p className="text-xs sm:text-sm text-slate-300 mt-1.5">
-                Enter the Organizer ID to view all Class 12 submissions,
-                playlist picks, and photos for the custom batch magazine.
+                Enter the Organizer ID to view all Class 12 submissions and,
+                playlist picks.
               </p>
             </div>
 
@@ -2174,7 +2174,7 @@ function OrganizerDashboardPage({
             </div>
             <div className="truncate">
               <span className="font-serif-display text-sm sm:text-base font-bold text-[#F8FAFC] block truncate">
-                Class 11 Magazine &amp; RSVP Dashboard
+                Class 11 &amp; RSVP Dashboard
               </span>
             </div>
           </div>
