@@ -55,7 +55,7 @@ const CEREMONY_TIMELINE = [
     date: '11 December',
     title: 'Registration Started',
     description:
-      'RSVP & custom batch magazine portal is officially live for all Class 12 seniors (Batch of 2026–27).'
+      'Confirmation portal is officially live for all Class 12 seniors (Batch of 2026–27).'
   },
   {
     date: 'Mid January',
