@@ -1,0 +1,2526 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Sparkles,
+  Calendar,
+  MapPin,
+  ChevronDown,
+  ArrowRight,
+  ArrowLeft,
+  Flame,
+  Music,
+  Image as ImageIcon,
+  CheckCircle2,
+  XCircle,
+  HelpCircle,
+  Upload,
+  RefreshCw,
+  AlertCircle,
+  GraduationCap,
+  Heart,
+  Clock,
+  Phone,
+  User,
+  BookOpen,
+  Search,
+  ShieldCheck,
+  Lock,
+  Ticket,
+  KeyRound,
+  LogOut,
+  Eye,
+  Download,
+  BookHeart
+} from 'lucide-react';
+
+// ============================================================================
+// LIVE API & ORGANIZER CONFIGURATION
+// ============================================================================
+
+const ORGANIZER_PASSCODE = '#2611A';
+
+const IMGBB_API_KEY = 'd27bc238304460d312274da2eab710cb';
+
+const GOOGLE_SHEET_WEB_APP_URL =
+  'https://script.google.com/macros/s/AKfycbxFPpjc4pywk9Qctsh9A-Z2i0akv7LCarmLSQWBDKlSbiwqH3LVt9SxsV2fiUd2bihlLg/exec';
+
+const STREAM_OPTIONS = [
+  '12 Science (PCM)',
+  '12 Science (PCB)',
+  '12 Commerce',
+  '12 Humanities'
+];
+
+const CEREMONY_TIMELINE = [
+  {
+    date: '11 December',
+    title: 'Registration Started',
+    description:
+      'RSVP & custom batch magazine portal is officially live for all Class 12 seniors (Batch of 2026–27).'
+  },
+  {
+    date: 'Mid January',
+    title: 'Date Announced',
+    description:
+      'Official ceremony schedule, dress code, and auditorium reporting timings will be revealed.'
+  },
+  {
+    date: 'Late Jan',
+    title: 'The Moment of Fun',
+    description:
+      'Music, cultural tributes, tilak ceremony, and unforgettable stage moments hosted with love by Class 11.'
+  },
+  {
+    date: 'Forever',
+    title: 'A Lifetime of Memories',
+    description:
+      'Stepping out of DAV Khagaul with blessings, custom magazines, and bonds that last a lifetime.'
+  }
+];
+
+const ATTENDANCE_OPTIONS = [
+  {
+    value: "Yes, I'm Coming",
+    label: "Yes, I'm Coming",
+    sublabel: "Wouldn't miss it for the world!",
+    icon: CheckCircle2
+  },
+  {
+    value: "No, Can't Make It",
+    label: "No, Can't Make It",
+    sublabel: 'Still sending my photos & song',
+    icon: XCircle
+  },
+  {
+    value: "Can't Say Yet",
+    label: "Can't Say Yet",
+    sublabel: 'Will confirm closer to the date',
+    icon: HelpCircle
+  }
+];
+
+// ============================================================================
+// API HELPER FUNCTIONS (ImgBB + Google Sheets Apps Script)
+// ============================================================================
+
+async function uploadImageToImgBB(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append('image', file);
+
+  const response = await fetch(
+    `https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`,
+    {
+      method: 'POST',
+      body: formData
+    }
+  );
+
+  const result = await response.json();
+  if (!result.success || !result.data?.url) {
+    throw new Error('Failed to upload image to ImgBB.');
+  }
+  return result.data.url;
+}
+
+async function fetchLiveSubmissionsFromSheet() {
+  const response = await fetch(
+    `${GOOGLE_SHEET_WEB_APP_URL}?action=list&t=${Date.now()}`,
+    {
+      method: 'GET'
+    }
+  );
+  const data = await response.json();
+  if (!data.success || !Array.isArray(data.submissions)) {
+    throw new Error('Failed to fetch records from Google Sheet.');
+  }
+  return data.submissions;
+}
+
+async function createSubmissionInSheet(record: any) {
+  await fetch(GOOGLE_SHEET_WEB_APP_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8'
+    },
+    body: JSON.stringify({
+      action: 'create',
+      ...record
+    })
+  });
+}
+
+async function updateAttendanceInSheet(
+  id: string,
+  whatsapp: string,
+  attendance: string
+) {
+  await fetch(GOOGLE_SHEET_WEB_APP_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8'
+    },
+    body: JSON.stringify({
+      action: 'updateAttendance',
+      id,
+      whatsapp,
+      attendance
+    })
+  });
+}
+
+function normalizePhone10(raw: string): string {
+  return String(raw || '')
+    .replace(/\D/g, '')
+    .slice(-10);
+}
+
+// ============================================================================
+// DOWNLOADABLE SOUVENIR PASS IMAGE GENERATOR (HTML5 Canvas -> PNG)
+// ============================================================================
+function downloadSouvenirPassImage(student: any) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 660;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // Background Deep Royal Navy Gradient
+  const bgGrad = ctx.createLinearGradient(0, 0, 1080, 660);
+  bgGrad.addColorStop(0, '#13204A');
+  bgGrad.addColorStop(0.5, '#0B132B');
+  bgGrad.addColorStop(1, '#070C1D');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1080, 660);
+
+  // Outer Gold Border
+  ctx.strokeStyle = '#D4AF37';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(28, 28, 1024, 604);
+
+  // Inner Subtle Gold Frame
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(42, 42, 996, 576);
+
+  // Top Overline
+  ctx.fillStyle = '#D4AF37';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.fillText('DAV PUBLIC SCHOOL, KHAGAUL  •  BATCH OF 2026–27', 76, 98);
+
+  // Confirmed Pill Badge on Top Right
+  ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+  ctx.fillRect(820, 68, 184, 42);
+  ctx.strokeStyle = 'rgba(52, 211, 153, 0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(820, 68, 184, 42);
+  ctx.fillStyle = '#6EE7B7';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.fillText('✓ CONFIRMED', 845, 95);
+
+  // Main Title
+  ctx.fillStyle = '#FFFDF7';
+  ctx.font = 'bold 46px Georgia, serif';
+  ctx.fillText('Unlock Your Memories', 76, 162);
+
+  ctx.fillStyle = '#F5E1A4';
+  ctx.font = '22px sans-serif';
+  ctx.fillText('Class 12 Farewell & Blessing Ceremony Keepsake', 76, 198);
+
+  // Dashed Divider
+  ctx.save();
+  ctx.setLineDash([10, 8]);
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.5)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(76, 228);
+  ctx.lineTo(1004, 228);
+  ctx.stroke();
+  ctx.restore();
+
+  // Senior Name
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText('SENIOR NAME', 76, 276);
+
+  ctx.fillStyle = '#D4AF37';
+  ctx.font = 'bold 44px Georgia, serif';
+  ctx.fillText(String(student.fullName || '').toUpperCase(), 76, 326);
+
+  // Class & Stream
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText('CLASS & STREAM', 76, 384);
+
+  ctx.fillStyle = '#F8FAFC';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillText(`${student.stream} — Sec ${student.section}`, 76, 418);
+
+  // Attendance
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText('RSVP STATUS', 580, 384);
+
+  ctx.fillStyle = '#6EE7B7';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillText(String(student.attendance || 'Confirmed'), 580, 418);
+
+  // Playlist Track
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText('YOUR PLAYLIST TRACK', 76, 476);
+
+  ctx.fillStyle = '#F5E1A4';
+  ctx.font = '22px sans-serif';
+  const songText = String(student.favSong || '');
+  ctx.fillText(
+    songText.length > 58 ? songText.slice(0, 55) + '...' : songText,
+    76,
+    508
+  );
+
+  // Bottom Fun Note
+  ctx.fillStyle = 'rgba(212, 175, 55, 0.12)';
+  ctx.fillRect(76, 540, 928, 52);
+  ctx.fillStyle = '#E2E8F0';
+  ctx.font = '17px sans-serif';
+  ctx.fillText(
+    'No stress! Bringing this pass is not required — just a fun keepsake while your custom magazines print.',
+    96,
+    572
+  );
+
+  // Trigger Download
+  const link = document.createElement('a');
+  const safeFileName = String(student.fullName || 'Senior')
+    .trim()
+    .replace(/\s+/g, '_');
+  link.download = `DAV_Khagaul_Memory_Pass_${safeFileName}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+// ============================================================================
+// CUSTOM HOOK: SCROLL REVEAL (IntersectionObserver)
+// ============================================================================
+function useScrollReveal(
+  options = { threshold: 0.15, rootMargin: '0px 0px -40px 0px' }
+) {
+  const [isVisible, setIsVisible] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setIsVisible(true);
+        observer.unobserve(element);
+      }
+    }, options);
+
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [options.threshold, options.rootMargin]);
+
+  return [ref, isVisible];
+}
+
+// ============================================================================
+// REUSABLE SCROLL-REVEAL WRAPPER COMPONENT
+// ============================================================================
+function RevealBlock({ children, delay = 0, className = '' }) {
+  const [ref, isVisible] = useScrollReveal();
+
+  return (
+    <div
+      ref={ref}
+      style={{ transitionDelay: `${delay}ms` }}
+      className={`transition-all duration-700 ease-out transform ${
+        isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
+      } ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+// ============================================================================
+// REUSABLE COMPONENT: CEREMONY JOURNEY TIMELINE
+// ============================================================================
+function CeremonyTimelineSection({ className = '' }) {
+  return (
+    <section className={className}>
+      <RevealBlock>
+        <div className="rounded-3xl bg-[#101A3B]/80 backdrop-blur-xl border border-[#D4AF37]/30 p-6 sm:p-9 shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
+          <div className="flex items-center justify-between gap-2 mb-7 pb-4 border-b border-[#D4AF37]/20">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="w-5 h-5 text-[#D4AF37]" />
+              <h2 className="font-serif-display text-xl sm:text-2xl font-bold text-[#F8FAFC]">
+                Ceremony Journey Timeline
+              </h2>
+            </div>
+            <span className="text-xs font-medium text-[#D4AF37]/80 uppercase tracking-wider">
+              Batch 2026–27
+            </span>
+          </div>
+
+          <div className="relative pl-6 sm:pl-8 space-y-6 before:content-[''] before:absolute before:left-[11px] sm:before:left-[15px] before:top-2 before:bottom-2 before:w-0.5 before:bg-gradient-to-b before:from-[#D4AF37] before:via-[#D4AF37]/60 before:to-[#D4AF37]/20">
+            {CEREMONY_TIMELINE.map((milestone, index) => (
+              <RevealBlock key={milestone.title} delay={index * 100}>
+                <div className="relative group">
+                  <span
+                    className={`absolute -left-6 sm:-left-8 top-1 w-6 h-6 rounded-full flex items-center justify-center border-2 transition-transform group-hover:scale-110 ${
+                      index === 0
+                        ? 'bg-[#D4AF37] border-[#FFFDF7] text-[#0B132B] shadow-[0_0_16px_rgba(212,175,55,0.75)]'
+                        : 'bg-[#0B132B] border-[#D4AF37] text-[#D4AF37]'
+                    }`}
+                  >
+                    <span className="text-[10px] font-bold">{index + 1}</span>
+                  </span>
+
+                  <div className="rounded-2xl bg-[#0B132B]/70 border border-[#D4AF37]/20 group-hover:border-[#D4AF37]/50 p-4 sm:p-5 transition-colors">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#D4AF37]">
+                        <Calendar className="w-3.5 h-3.5" />
+                        {milestone.date}
+                      </span>
+                      {index === 0 && (
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                          Live Now
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-serif-display text-lg sm:text-xl font-bold text-[#F8FAFC]">
+                      {milestone.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
+                      {milestone.description}
+                    </p>
+                  </div>
+                </div>
+              </RevealBlock>
+            ))}
+          </div>
+        </div>
+      </RevealBlock>
+    </section>
+  );
+}
+
+// ============================================================================
+// COMPONENT: PHOTO UPLOAD BOX (Strictly Min 1, Max 1 Image)
+// ============================================================================
+function PhotoUploadBox({
+  id,
+  label,
+  sublabel,
+  photoData,
+  onFileSelect,
+  error
+}) {
+  const inputRef = useRef(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const handleFileChange = (file) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onFileSelect(null, 'Please select a valid image file (JPG, PNG, WEBP).');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      onFileSelect(null, 'Image size must be under 10MB.');
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    onFileSelect(
+      {
+        file,
+        previewUrl,
+        name: file.name,
+        sizeKB: Math.round(file.size / 1024)
+      },
+      null
+    );
+  };
+
+  const onInputChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) {
+      handleFileChange(file);
+    }
+    e.target.value = '';
+  };
+
+  const onDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) {
+      handleFileChange(file);
+    }
+  };
+
+  return (
+    <div className="flex flex-col">
+      <label
+        htmlFor={id}
+        className="block text-sm font-medium text-[#F8FAFC] mb-1.5"
+      >
+        {label} <span className="text-[#D4AF37]">*</span>
+      </label>
+      <p className="text-xs text-slate-400 mb-2.5">{sublabel}</p>
+
+      <input
+        ref={inputRef}
+        id={id}
+        type="file"
+        accept="image/*"
+        multiple={false}
+        onChange={onInputChange}
+        className="hidden"
+      />
+
+      {!photoData ? (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => inputRef.current?.click()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              inputRef.current?.click();
+            }
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={onDrop}
+          className={`group relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center cursor-pointer transition-all duration-300 ${
+            error
+              ? 'border-rose-500/80 bg-rose-950/20 hover:bg-rose-950/30'
+              : isDragging
+              ? 'border-[#D4AF37] bg-[#D4AF37]/15'
+              : 'border-[#D4AF37]/35 bg-[#0B132B]/60 hover:border-[#D4AF37] hover:bg-[#131F42]/80'
+          }`}
+        >
+          <div className="w-12 h-12 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+            <Upload className="w-5 h-5 text-[#D4AF37]" />
+          </div>
+          <span className="text-sm font-medium text-[#F8FAFC]">
+            Tap to upload 1 photo
+          </span>
+          <span className="text-xs text-slate-400 mt-1">
+            JPG, PNG or WEBP • Max 1 image
+          </span>
+        </div>
+      ) : (
+        <div className="relative rounded-xl border border-[#D4AF37]/50 bg-[#0B132B]/80 p-3 flex items-center gap-4 shadow-lg">
+          <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-[#D4AF37]/30 shrink-0 bg-slate-900">
+            <img
+              src={photoData.previewUrl}
+              alt={label}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-400 mb-1">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Photo selected (1/1)</span>
+            </div>
+            <p className="text-sm text-[#F8FAFC] truncate font-medium">
+              {photoData.name}
+            </p>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {photoData.sizeKB} KB
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/40 hover:bg-[#D4AF37] hover:text-[#0B132B] transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Replace
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <p className="mt-1.5 text-xs text-rose-400 flex items-center gap-1">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          <span>{error}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// COMPONENT: SOUVENIR "UNLOCK YOUR MEMORIES" PASS CARD (WITH LIVE RSVP SWITCHER)
+// ============================================================================
+function UnlockMemoriesPassCard({ student, onUpdateAttendance }) {
+  const [selectedAttendance, setSelectedAttendance] = useState(
+    student.attendance || "Yes, I'm Coming"
+  );
+  const [isUpdatingRsvp, setIsUpdatingRsvp] = useState(false);
+  const [rsvpSavedMsg, setRsvpSavedMsg] = useState('');
+
+  useEffect(() => {
+    setSelectedAttendance(student.attendance || "Yes, I'm Coming");
+  }, [student.attendance]);
+
+  const handleRsvpChange = async (newAttendance) => {
+    if (newAttendance === selectedAttendance || isUpdatingRsvp) return;
+
+    const previousAttendance = selectedAttendance;
+    setSelectedAttendance(newAttendance);
+    setIsUpdatingRsvp(true);
+    setRsvpSavedMsg('');
+
+    try {
+      await updateAttendanceInSheet(
+        student.id,
+        normalizePhone10(student.whatsapp),
+        newAttendance
+      );
+      if (onUpdateAttendance) {
+        onUpdateAttendance(student.id, student.whatsapp, newAttendance);
+      }
+      setRsvpSavedMsg('RSVP updated!');
+      setTimeout(() => setRsvpSavedMsg(''), 3000);
+    } catch {
+      setSelectedAttendance(previousAttendance);
+    } finally {
+      setIsUpdatingRsvp(false);
+    }
+  };
+
+  const liveStudentForPass = {
+    ...student,
+    attendance: selectedAttendance
+  };
+
+  return (
+    <div className="relative rounded-3xl bg-gradient-to-br from-[#14224D] via-[#0E1736] to-[#091024] border-2 border-[#D4AF37] p-6 sm:p-8 shadow-[0_25px_70px_rgba(212,175,55,0.28)] overflow-hidden text-left">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full bg-[#D4AF37]/20 blur-3xl"
+      />
+
+      {/* Top Pass Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-dashed border-[#D4AF37]/45">
+        <div>
+          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#D4AF37]">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Unlock Your Memories</span>
+          </div>
+          <h2 className="font-serif-display text-xl sm:text-2xl font-bold text-[#F8FAFC] mt-1">
+            Class 12 Blessing Ceremony
+          </h2>
+        </div>
+
+        <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-400/40">
+          <CheckCircle2 className="w-4 h-4" />
+          <span>Confirmed</span>
+        </span>
+      </div>
+
+      {/* Student Details */}
+      <div className="py-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+        <div>
+          <span className="text-[11px] uppercase tracking-wider text-slate-400 block">
+            Senior Name
+          </span>
+          <span className="font-serif-display text-xl sm:text-2xl font-bold text-[#FFFDF7]">
+            {student.fullName}
+          </span>
+        </div>
+
+        <div>
+          <span className="text-[11px] uppercase tracking-wider text-slate-400 block">
+            Class &amp; Stream
+          </span>
+          <span className="font-semibold text-[#F5E1A4] text-base">
+            {student.stream} — Sec {student.section}
+          </span>
+        </div>
+
+        <div className="sm:col-span-2">
+          <span className="text-[11px] uppercase tracking-wider text-slate-400 block">
+            Your Playlist Song
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#F8FAFC] mt-0.5">
+            <Music className="w-4 h-4 text-[#D4AF37] shrink-0" />
+            <span>{student.favSong}</span>
+          </span>
+        </div>
+      </div>
+
+      {/* Interactive RSVP Status Switcher (Coming / Not Sure / Not Coming) */}
+      <div className="rounded-2xl bg-[#0B132B]/80 border border-[#D4AF37]/30 p-4 mb-5">
+        <div className="flex items-center justify-between gap-2 mb-2.5">
+          <span className="text-xs font-semibold text-[#F5E1A4]">
+            Plans changed? Update your attendance anytime:
+          </span>
+          {isUpdatingRsvp ? (
+            <span className="inline-flex items-center gap-1 text-[11px] text-[#D4AF37]">
+              <Clock className="w-3 h-3 animate-spin" />
+              Saving...
+            </span>
+          ) : rsvpSavedMsg ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300">
+              <CheckCircle2 className="w-3 h-3" />
+              {rsvpSavedMsg}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {ATTENDANCE_OPTIONS.map((opt) => {
+            const Icon = opt.icon;
+            const active = selectedAttendance === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                disabled={isUpdatingRsvp}
+                onClick={() => handleRsvpChange(opt.value)}
+                className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer disabled:opacity-60 ${
+                  active
+                    ? 'bg-[#D4AF37] text-[#0B132B] border-[#D4AF37] shadow-[0_0_16px_rgba(212,175,55,0.35)]'
+                    : 'bg-white/[0.04] text-slate-200 border-[#D4AF37]/25 hover:border-[#D4AF37]/60'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Fun Stress-Free Note */}
+      <div className="rounded-2xl bg-[#D4AF37]/10 border border-[#D4AF37]/35 p-4 mb-5 flex items-start gap-3">
+        <BookHeart className="w-5 h-5 text-[#D4AF37] shrink-0 mt-0.5" />
+        <p className="text-xs sm:text-sm text-[#F5E1A4] leading-relaxed">
+          <strong className="text-[#FFFDF7]">
+            No stress — bringing this pass is not necessary!
+          </strong>{' '}
+          We are printing custom batch magazines with your photos and memories,
+          so you don’t need to print or carry this to the ceremony. Download it
+          just as a fun digital keepsake!
+        </p>
+      </div>
+
+      {/* Bottom Download Action */}
+      <div className="pt-4 border-t border-dashed border-[#D4AF37]/45 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <span className="text-xs text-slate-300">
+          DAV Public School, Khagaul • Batch 2026–27
+        </span>
+
+        <button
+          type="button"
+          onClick={() => downloadSouvenirPassImage(liveStudentForPass)}
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-[#0B132B] bg-gradient-to-r from-[#D4AF37] via-[#F3D06B] to-[#D4AF37] hover:brightness-110 active:scale-95 transition-all shadow-[0_6px_20px_rgba(212,175,55,0.35)] cursor-pointer"
+        >
+          <Download className="w-4 h-4" />
+          <span>Download Keepsake Pass</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// COMPONENT: FIXED BOTTOM ANNOUNCEMENT BAR (ONLY ON '/')
+// ============================================================================
+function FixedBottomAnnouncementBar({
+  isHidden,
+  onNavigateToForm,
+  onNavigateToStatus
+}) {
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        zIndex: 50
+      }}
+      className={`transition-all duration-500 ease-in-out transform ${
+        isHidden
+          ? 'translate-y-full opacity-0 pointer-events-none'
+          : 'translate-y-0 opacity-100 pointer-events-auto'
+      }`}
+    >
+      <div className="bg-[#070D1F]/95 backdrop-blur-xl border-t border-[#D4AF37]/40 shadow-[0_-10px_40px_rgba(0,0,0,0.65)] px-3 py-3 sm:px-6 sm:py-3.5">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles className="w-4 h-4 text-[#D4AF37] shrink-0 hidden sm:block" />
+            <p className="text-[11px] sm:text-sm md:text-base font-semibold tracking-wider text-[#F8FAFC] truncate">
+              CLASS 12 BLESSING CEREMONY —{' '}
+              <span className="text-[#D4AF37]">DAV KHAGAUL</span>
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onNavigateToStatus}
+              className="inline-flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-lg text-[11px] sm:text-sm font-semibold text-[#F5E1A4] bg-white/[0.06] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/35 active:scale-95 transition-all cursor-pointer shrink-0"
+            >
+              <Ticket className="w-3.5 h-3.5 text-[#D4AF37]" />
+              <span>Check My Status</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onNavigateToForm}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-lg text-[11px] sm:text-sm font-bold text-[#0B132B] bg-gradient-to-r from-[#D4AF37] via-[#F3D06B] to-[#D4AF37] hover:brightness-110 active:scale-95 transition-all shadow-[0_0_20px_rgba(212,175,55,0.4)] cursor-pointer shrink-0"
+            >
+              <span>Confirm Your Spot</span>
+              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 1: HOME / TRIBUTE LANDING PAGE ('/')
+// ============================================================================
+function HomePage({ onNavigate }) {
+  const joinSectionRef = useRef(null);
+  const [hideBottomBar, setHideBottomBar] = useState(false);
+
+  useEffect(() => {
+    const target = joinSectionRef.current;
+    if (!target) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setHideBottomBar(entry.isIntersecting);
+      },
+      {
+        threshold: 0.15
+      }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
+
+  const scrollToTribute = () => {
+    const el = document.getElementById('tribute-section');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  const highlights = [
+    {
+      icon: Flame,
+      title: 'Blessings & Tilak',
+      description:
+        'A traditional ceremonial welcome with sacred tilak, lamp lighting, and heartfelt blessings from our Principal, faculty, and juniors before your board exams.'
+    },
+    {
+      icon: Music,
+      title: 'Your Song on the Playlist',
+      description:
+        'Add your favorite track when you confirm your spot so the auditorium echoes with the songs that defined your school days.'
+    }
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#0B132B] text-[#F8FAFC] relative overflow-x-hidden pb-24">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden z-0"
+      >
+        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[680px] h-[420px] rounded-full bg-[#D4AF37]/10 blur-[120px]" />
+        <div className="absolute top-1/2 -left-40 w-[450px] h-[450px] rounded-full bg-indigo-600/15 blur-[130px]" />
+        <div className="absolute bottom-0 right-0 w-[500px] h-[400px] rounded-full bg-[#D4AF37]/10 blur-[140px]" />
+      </div>
+
+      {/* 1. TOP HEADER */}
+      <header className="sticky top-0 z-40 bg-[#0B132B]/80 backdrop-blur-md border-b border-[#D4AF37]/20">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/40 flex items-center justify-center shrink-0">
+              <GraduationCap className="w-4 h-4 text-[#D4AF37]" />
+            </div>
+            <span className="font-serif-display text-xs sm:text-sm md:text-base font-bold tracking-[0.14em] text-[#F8FAFC] truncate">
+              DAV PUBLIC SCHOOL, KHAGAUL
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('/status')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-[#F8FAFC] bg-white/[0.05] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/30 hover:border-[#D4AF37]/60 transition-colors cursor-pointer"
+            >
+              <Ticket className="w-3.5 h-3.5 text-[#D4AF37]" />
+              <span>Check My Status</span>
+            </button>
+
+            <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#D4AF37]/10 text-[#D4AF37] border border-[#D4AF37]/40">
+              <Heart className="w-3 h-3 fill-[#D4AF37] text-[#D4AF37]" />
+              Hosted by Class 11
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {/* 2. HERO SECTION */}
+      <section className="relative z-10 min-h-[calc(100vh-4rem)] flex flex-col items-center justify-center px-4 sm:px-6 py-14 text-center">
+        <div className="max-w-4xl mx-auto flex flex-col items-center">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.04] border border-[#D4AF37]/35 backdrop-blur-md mb-6 animate-fade-in">
+            <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
+            <span className="text-[11px] sm:text-xs font-semibold tracking-[0.2em] uppercase text-[#D4AF37]">
+              Batch of 2026–27 • Farewell &amp; Blessings
+            </span>
+          </div>
+
+          <h1 className="font-serif-display text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-bold tracking-tight leading-[1.08] mb-6 bg-gradient-to-b from-[#FFFDF7] via-[#F5E1A4] to-[#D4AF37] bg-clip-text text-transparent drop-shadow-[0_4px_24px_rgba(212,175,55,0.22)]">
+            Bye Bye, Class 12
+          </h1>
+
+          <p className="max-w-2xl text-base sm:text-xl md:text-2xl text-slate-300 font-light leading-relaxed mb-9">
+            A Farewell &amp; Blessing Ceremony for the Batch of 2026–27 —{' '}
+            <span className="text-[#F8FAFC] font-normal">
+              Organized with love by Class 11.
+            </span>
+          </p>
+
+          <div className="inline-flex flex-col sm:flex-row items-center gap-3 sm:gap-5 px-5 py-3.5 sm:px-7 sm:py-4 rounded-2xl sm:rounded-full bg-[#111C3D]/80 backdrop-blur-xl border border-[#D4AF37]/40 shadow-[0_10px_35px_rgba(0,0,0,0.45)] mb-12">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-[#F8FAFC]">
+              <Calendar className="w-4 h-4 text-[#D4AF37] shrink-0" />
+              <span>
+                <strong className="text-[#D4AF37]">Date:</strong> To be
+                confirmed by mid Jan
+              </span>
+            </div>
+            <span className="hidden sm:inline text-[#D4AF37]/40">|</span>
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-[#F8FAFC]">
+              <MapPin className="w-4 h-4 text-[#D4AF37] shrink-0" />
+              <span>
+                <strong className="text-[#D4AF37]">Venue:</strong> DAV Khagaul
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={scrollToTribute}
+            aria-label="Scroll down"
+            className="group flex items-center justify-center cursor-pointer"
+          >
+            <div className="w-10 h-10 rounded-full border border-[#D4AF37]/45 flex items-center justify-center group-hover:border-[#D4AF37] group-hover:bg-[#D4AF37]/10 transition-all animate-bounce shadow-[0_0_20px_rgba(212,175,55,0.2)]">
+              <ChevronDown className="w-5 h-5 text-[#D4AF37]" />
+            </div>
+          </button>
+        </div>
+      </section>
+
+      {/* 3. SCROLL-REVEAL TRIBUTE SECTION */}
+      <section
+        id="tribute-section"
+        className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-24"
+      >
+        <RevealBlock className="flex items-center justify-center gap-4 mb-12">
+          <div className="h-px w-16 sm:w-28 bg-gradient-to-r from-transparent to-[#D4AF37]/60" />
+          <Sparkles className="w-5 h-5 text-[#D4AF37]" />
+          <div className="h-px w-16 sm:w-28 bg-gradient-to-l from-transparent to-[#D4AF37]/60" />
+        </RevealBlock>
+
+        <div className="max-w-3xl mx-auto text-center space-y-6 sm:space-y-8 mb-16 sm:mb-20">
+          <RevealBlock delay={50}>
+            <p className="font-serif-display text-xl sm:text-3xl md:text-4xl text-[#F8FAFC] leading-snug">
+              “From morning assemblies and corridor laughter to board exam
+              countdowns...”
+            </p>
+          </RevealBlock>
+
+          <RevealBlock delay={180}>
+            <p className="text-base sm:text-xl text-slate-300 leading-relaxed font-light">
+              Every shared notebook, last-minute practical, house cheer, and
+              unspoken mentorship has left an unforgettable mark on these
+              halls.
+            </p>
+          </RevealBlock>
+
+          <RevealBlock delay={300}>
+            <p className="text-base sm:text-xl text-[#F5E1A4] leading-relaxed font-normal">
+              Before you step out of DAV Khagaul into the world, join us for
+              one unforgettable evening of blessings, music, and memories.
+            </p>
+          </RevealBlock>
+        </div>
+
+        <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+          {highlights.map((item, idx) => {
+            const IconComponent = item.icon;
+            return (
+              <RevealBlock key={item.title} delay={idx * 150} className="h-full">
+                <div className="h-full rounded-2xl bg-white/[0.04] backdrop-blur-xl border border-[#D4AF37]/25 hover:border-[#D4AF37]/65 p-6 sm:p-8 transition-all duration-300 hover:-translate-y-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.35)] flex flex-col">
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#D4AF37]/25 to-[#D4AF37]/5 border border-[#D4AF37]/40 flex items-center justify-center mb-5">
+                    <IconComponent className="w-6 h-6 text-[#D4AF37]" />
+                  </div>
+                  <h3 className="font-serif-display text-xl font-bold text-[#F8FAFC] mb-2.5">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+                    {item.description}
+                  </p>
+                </div>
+              </RevealBlock>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* CEREMONY JOURNEY TIMELINE */}
+      <CeremonyTimelineSection className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 pb-8 sm:pb-12" />
+
+      {/* 4. "ARE YOU JOINING?" TRANSITION SECTION */}
+      <section
+        ref={joinSectionRef}
+        className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 pt-8 pb-16 sm:py-20"
+      >
+        <RevealBlock>
+          <div className="relative rounded-3xl bg-gradient-to-b from-[#131F45]/90 to-[#0D1633]/95 backdrop-blur-xl border border-[#D4AF37]/45 p-8 sm:p-12 md:p-14 text-center shadow-[0_20px_60px_rgba(0,0,0,0.55)] overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-48 bg-[#D4AF37]/15 blur-3xl rounded-full"
+            />
+
+            <span className="inline-block text-xs font-bold uppercase tracking-[0.2em] text-[#D4AF37] mb-3">
+              RSVP &amp; Custom Batch Magazine
+            </span>
+
+            <h2 className="font-serif-display text-3xl sm:text-4xl md:text-5xl font-bold text-[#F8FAFC] mb-4">
+              Are You Joining? Confirm Your Spot
+            </h2>
+
+            <p className="max-w-xl mx-auto text-sm sm:text-base md:text-lg text-slate-300 leading-relaxed mb-8">
+              Feature your song on the ceremony playlist and submit your{' '}
+              <span className="text-[#F5E1A4] font-medium">
+                2 memorable photos
+              </span>{' '}
+              for our custom batch magazine and Wall of Memories.
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-4">
+              <button
+                type="button"
+                onClick={() => onNavigate('/form')}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-xl text-base sm:text-lg font-bold text-[#0B132B] bg-gradient-to-r from-[#D4AF37] via-[#F4D36E] to-[#D4AF37] hover:brightness-110 active:scale-[0.98] transition-all shadow-[0_8px_30px_rgba(212,175,55,0.45)] cursor-pointer"
+              >
+                <span>Confirm Your Spot</span>
+                <ArrowRight className="w-5 h-5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate('/status')}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl text-sm sm:text-base font-semibold text-[#F5E1A4] bg-white/[0.04] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/35 transition-all cursor-pointer"
+              >
+                <Ticket className="w-4 h-4 text-[#D4AF37]" />
+                <span>Check My Status</span>
+              </button>
+            </div>
+          </div>
+        </RevealBlock>
+
+        {/* Minimal Footer with Subtle Organizer Link */}
+        <footer className="mt-12 text-center text-xs sm:text-sm text-slate-400 space-y-1.5">
+          <p className="text-slate-300 font-medium">
+            With love &amp; best wishes for your Boards — Class 11
+          </p>
+          <div className="flex items-center justify-center gap-2">
+            <span>DAV Public School, Khagaul • Batch of 2026–27</span>
+            <span className="text-slate-600">•</span>
+            <button
+              type="button"
+              onClick={() => onNavigate('/dashboard')}
+              className="text-slate-400/80 hover:text-[#D4AF37] underline decoration-dotted underline-offset-4 transition-colors cursor-pointer"
+            >
+              Organizer
+            </button>
+          </div>
+        </footer>
+      </section>
+
+      {/* 5. FIXED BOTTOM ANNOUNCEMENT BAR (ONLY ON '/') */}
+      <FixedBottomAnnouncementBar
+        isHidden={hideBottomBar}
+        onNavigateToForm={() => onNavigate('/form')}
+        onNavigateToStatus={() => onNavigate('/status')}
+      />
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 2: DEDICATED CONFIRMATION FORM PAGE ('/form')
+// ============================================================================
+function ConfirmationFormPage({
+  onNavigate,
+  submissions,
+  onAddSubmission,
+  onSyncSubmissions,
+  onAutoLoginToStatus,
+  onUpdateAttendance
+}) {
+  const [formData, setFormData] = useState({
+    fullName: '',
+    stream: '',
+    section: '',
+    whatsapp: '',
+    attendance: '',
+    favTeacher: '',
+    favSong: ''
+  });
+
+  const [schoolMemoryPhoto, setSchoolMemoryPhoto] = useState(null);
+  const [soloPhoto, setSoloPhoto] = useState(null);
+
+  const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitStatusText, setSubmitStatusText] = useState('');
+  const [submittedRecord, setSubmittedRecord] = useState(null);
+
+  const handleFieldChange = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: null }));
+    }
+  };
+
+  const handleWhatsAppChange = (raw) => {
+    let digits = raw.replace(/\D/g, '');
+    if (digits.length === 12 && digits.startsWith('91')) {
+      digits = digits.slice(2);
+    }
+    digits = digits.slice(0, 10);
+    handleFieldChange('whatsapp', digits);
+  };
+
+  const validateForm = () => {
+    const newErrors = {};
+
+    if (!formData.fullName.trim()) {
+      newErrors.fullName = 'Please enter your full name.';
+    }
+
+    if (!formData.stream) {
+      newErrors.stream = 'Please select your Class & Stream.';
+    }
+
+    if (!formData.section.trim()) {
+      newErrors.section = 'Please enter your section (e.g., A, B).';
+    }
+
+    if (!/^[6-9]\d{9}$/.test(formData.whatsapp)) {
+      newErrors.whatsapp =
+        'Enter a valid 10-digit Indian WhatsApp mobile number.';
+    }
+
+    if (!formData.attendance) {
+      newErrors.attendance = 'Please let us know if you are joining us.';
+    }
+
+    if (!formData.favTeacher.trim()) {
+      newErrors.favTeacher =
+        'Please share your favourite teacher at DAV Khagaul.';
+    }
+
+    if (!formData.favSong.trim()) {
+      newErrors.favSong =
+        'Please enter a song name & artist for the ceremony playlist.';
+    }
+
+    if (!schoolMemoryPhoto) {
+      newErrors.schoolMemoryPhoto =
+        'School Memory Photo is required (1 image).';
+    }
+
+    if (!soloPhoto) {
+      newErrors.soloPhoto = 'Personal / Solo Photo is required (1 image).';
+    }
+
+    setErrors(newErrors);
+    return newErrors;
+  };
+
+  const handleFormSubmit = async (e) => {
+    e.preventDefault();
+
+    const validationErrors = validateForm();
+    if (Object.keys(validationErrors).length > 0) {
+      const firstErrorKey = Object.keys(validationErrors)[0];
+      const errorEl = document.getElementById(`field-${firstErrorKey}`);
+      if (errorEl) {
+        errorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      setSubmitStatusText('Checking existing registrations...');
+      let latestList = submissions;
+      try {
+        latestList = await fetchLiveSubmissionsFromSheet();
+        if (onSyncSubmissions) {
+          onSyncSubmissions(latestList);
+        }
+      } catch {
+        // Fallback to local cache if network check momentarily fails
+      }
+
+      const existingMatch = latestList.find(
+        (item) => normalizePhone10(item.whatsapp) === formData.whatsapp
+      );
+
+      if (existingMatch) {
+        if (onAutoLoginToStatus) {
+          onAutoLoginToStatus(existingMatch);
+        }
+        return;
+      }
+
+      setSubmitStatusText('Uploading your 2 photos...');
+      const [schoolPhotoUrl, soloPhotoUrl] = await Promise.all([
+        uploadImageToImgBB(schoolMemoryPhoto.file),
+        uploadImageToImgBB(soloPhoto.file)
+      ]);
+
+      setSubmitStatusText('Confirming your spot...');
+      const cleanRecord = {
+        id: `DAV-${Date.now()}`,
+        fullName: formData.fullName.trim(),
+        stream: formData.stream,
+        section: formData.section.trim().toUpperCase(),
+        whatsapp: formData.whatsapp,
+        attendance: formData.attendance,
+        favTeacher: formData.favTeacher.trim(),
+        favSong: formData.favSong.trim(),
+        schoolPhotoUrl,
+        soloPhotoUrl,
+        passNumber: '',
+        status: 'Confirmed'
+      };
+
+      await createSubmissionInSheet(cleanRecord);
+
+      if (onAddSubmission) {
+        onAddSubmission(cleanRecord);
+      }
+
+      setSubmittedRecord({
+        ...cleanRecord,
+        schoolMemoryPhoto,
+        soloPhoto
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      setErrors({
+        submit:
+          'Photo upload or submission failed. Please check your internet connection and try again.'
+      });
+    } finally {
+      setIsSubmitting(false);
+      setSubmitStatusText('');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0B132B] text-[#F8FAFC] relative overflow-x-hidden py-8 sm:py-12 px-4 sm:px-6">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden z-0"
+      >
+        <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[600px] h-[360px] rounded-full bg-[#D4AF37]/10 blur-[120px]" />
+        <div className="absolute bottom-0 right-0 w-[450px] h-[350px] rounded-full bg-indigo-600/15 blur-[130px]" />
+      </div>
+
+      <div className="relative z-10 max-w-2xl mx-auto">
+        {/* Top Back Navigation */}
+        <div className="mb-6 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate('/')}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium text-[#F5E1A4] bg-white/[0.04] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/30 transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+            <span>Back to Invite</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('/status')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-[#F8FAFC] bg-white/[0.04] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/30 transition-colors cursor-pointer"
+          >
+            <Ticket className="w-4 h-4 text-[#D4AF37]" />
+            <span>Check My Status</span>
+          </button>
+        </div>
+
+        {/* CEREMONY JOURNEY TIMELINE ON TOP OF CONFIRM PAGE */}
+        <CeremonyTimelineSection className="mb-8" />
+
+        {/* CELEBRATORY CONFIRMATION VIEW */}
+        {submittedRecord ? (
+          <div className="space-y-6 animate-fade-in">
+            <div className="rounded-3xl bg-[#101A3B]/90 backdrop-blur-xl border border-[#D4AF37]/50 p-7 sm:p-9 shadow-[0_24px_64px_rgba(0,0,0,0.6)] text-center">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#D4AF37] to-[#F3D06B] text-[#0B132B] flex items-center justify-center mx-auto mb-5 shadow-[0_0_30px_rgba(212,175,55,0.5)]">
+                <Sparkles className="w-8 h-8" />
+              </div>
+
+              <span className="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 mb-4">
+                Confirmed
+              </span>
+
+              <h1 className="font-serif-display text-2xl sm:text-4xl font-bold text-[#F8FAFC] leading-snug mb-3">
+                You’re Confirmed,{' '}
+                <span className="text-[#D4AF37]">
+                  {submittedRecord.fullName}
+                </span>
+                !
+              </h1>
+
+              <p className="text-sm sm:text-base text-slate-300 max-w-lg mx-auto">
+                Your photos and playlist pick are locked in for our custom
+                batch magazine &amp; Blessing Ceremony!
+              </p>
+            </div>
+
+            {/* Downloadable "Unlock Your Memories" Souvenir Pass */}
+            <UnlockMemoriesPassCard
+              student={submittedRecord}
+              onUpdateAttendance={(id, whatsapp, newAtt) => {
+                setSubmittedRecord((prev) =>
+                  prev ? { ...prev, attendance: newAtt } : prev
+                );
+                if (onUpdateAttendance) {
+                  onUpdateAttendance(id, whatsapp, newAtt);
+                }
+              }}
+            />
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => onNavigate('/')}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl text-sm sm:text-base font-semibold text-[#F5E1A4] bg-white/[0.05] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/35 transition-all cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+                <span>Back to Invite</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* FORM CARD */
+          <div className="rounded-3xl bg-[#101A3B]/85 backdrop-blur-xl border border-[#D4AF37]/35 p-6 sm:p-10 shadow-[0_24px_64px_rgba(0,0,0,0.55)]">
+            <div className="mb-8 border-b border-[#D4AF37]/20 pb-6">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-[#D4AF37] mb-2">
+                <GraduationCap className="w-4 h-4" />
+                <span>DAV Public School, Khagaul</span>
+              </div>
+              <h1 className="font-serif-display text-2xl sm:text-3xl md:text-4xl font-bold text-[#F8FAFC] leading-tight mb-2">
+                Confirm Your Spot — Class 12 Blessing Ceremony
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300">
+                Please fill in all fields marked with{' '}
+                <span className="text-[#D4AF37] font-bold">*</span> so we can
+                include your photos in our custom batch magazine and feature
+                your song.
+              </p>
+            </div>
+
+            <form onSubmit={handleFormSubmit} noValidate className="space-y-6">
+              {/* 1. Full Name */}
+              <div id="field-fullName">
+                <label
+                  htmlFor="fullName"
+                  className="block text-sm font-medium text-[#F8FAFC] mb-1.5"
+                >
+                  Full Name <span className="text-[#D4AF37]">*</span>
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="fullName"
+                    type="text"
+                    value={formData.fullName}
+                    onChange={(e) =>
+                      handleFieldChange('fullName', e.target.value)
+                    }
+                    placeholder="Enter your full name"
+                    className={`w-full pl-10 pr-4 py-3 rounded-xl bg-[#0B132B]/90 text-[#F8FAFC] placeholder-slate-500 text-sm border transition-colors focus:outline-none ${
+                      errors.fullName
+                        ? 'border-rose-500 focus:border-rose-400'
+                        : 'border-[#D4AF37]/30 focus:border-[#D4AF37]'
+                    }`}
+                  />
+                </div>
+                {errors.fullName && (
+                  <p className="mt-1.5 text-xs text-rose-400 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{errors.fullName}</span>
+                  </p>
+                )}
+              </div>
+
+              {/* 2. Class & Stream + Section */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div id="field-stream" className="sm:col-span-2">
+                  <label
+                    htmlFor="stream"
+                    className="block text-sm font-medium text-[#F8FAFC] mb-1.5"
+                  >
+                    Class &amp; Stream <span className="text-[#D4AF37]">*</span>
+                  </label>
+                  <div className="relative">
+                    <BookOpen className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <select
+                      id="stream"
+                      value={formData.stream}
+                      onChange={(e) =>
+                        handleFieldChange('stream', e.target.value)
+                      }
+                      className={`w-full pl-10 pr-8 py-3 rounded-xl bg-[#0B132B]/90 text-sm border transition-colors focus:outline-none appearance-none cursor-pointer ${
+                        formData.stream ? 'text-[#F8FAFC]' : 'text-slate-500'
+                      } ${
+                        errors.stream
+                          ? 'border-rose-500 focus:border-rose-400'
+                          : 'border-[#D4AF37]/30 focus:border-[#D4AF37]'
+                      }`}
+                    >
+                      <option value="" disabled>
+                        Select your stream
+                      </option>
+                      {STREAM_OPTIONS.map((opt) => (
+                        <option
+                          key={opt}
+                          value={opt}
+                          className="bg-[#0B132B] text-[#F8FAFC]"
+                        >
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-[#D4AF37] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                  {errors.stream && (
+                    <p className="mt-1.5 text-xs text-rose-400 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{errors.stream}</span>
+                    </p>
+                  )}
+                </div>
+
+                <div id="field-section">
+                  <label
+                    htmlFor="section"
+                    className="block text-sm font-medium text-[#F8FAFC] mb-1.5"
+                  >
+                    Section <span className="text-[#D4AF37]">*</span>
+                  </label>
+                  <input
+                    id="section"
+                    type="text"
+                    maxLength={5}
+                    value={formData.section}
+                    onChange={(e) =>
+                      handleFieldChange('section', e.target.value)
+                    }
+                    placeholder="e.g. A, B"
+                    className={`w-full px-4 py-3 rounded-xl bg-[#0B132B]/90 text-[#F8FAFC] placeholder-slate-500 text-sm uppercase border transition-colors focus:outline-none ${
+                      errors.section
+                        ? 'border-rose-500 focus:border-rose-400'
+                        : 'border-[#D4AF37]/30 focus:border-[#D4AF37]'
+                    }`}
+                  />
+                  {errors.section && (
+                    <p className="mt-1.5 text-xs text-rose-400 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{errors.section}</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* 3. Personal WhatsApp Number */}
+              <div id="field-whatsapp">
+                <label
+                  htmlFor="whatsapp"
+                  className="block text-sm font-medium text-[#F8FAFC] mb-1.5"
+                >
+                  Personal WhatsApp Number{' '}
+                  <span className="text-[#D4AF37]">*</span>
+                </label>
+                <div className="relative flex items-center">
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-3 rounded-l-xl bg-[#16234D] border border-r-0 border-[#D4AF37]/30 text-sm font-semibold text-[#D4AF37] select-none">
+                    <Phone className="w-3.5 h-3.5" />
+                    +91
+                  </span>
+                  <input
+                    id="whatsapp"
+                    type="tel"
+                    inputMode="numeric"
+                    value={formData.whatsapp}
+                    onChange={(e) => handleWhatsAppChange(e.target.value)}
+                    placeholder="10-digit mobile number"
+                    className={`w-full px-4 py-3 rounded-r-xl bg-[#0B132B]/90 text-[#F8FAFC] placeholder-slate-500 text-sm border transition-colors focus:outline-none ${
+                      errors.whatsapp
+                        ? 'border-rose-500 focus:border-rose-400'
+                        : 'border-[#D4AF37]/30 focus:border-[#D4AF37]'
+                    }`}
+                  />
+                </div>
+                {errors.whatsapp ? (
+                  <p className="mt-1.5 text-xs text-rose-400 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{errors.whatsapp}</span>
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Your 10-digit phone number acts as your instant login to
+                    check status &amp; unlock your keepsake pass.
+                  </p>
+                )}
+              </div>
+
+              {/* 4. Are You Joining Us? */}
+              <div id="field-attendance">
+                <span className="block text-sm font-medium text-[#F8FAFC] mb-2">
+                  Are You Joining Us? <span className="text-[#D4AF37]">*</span>
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {ATTENDANCE_OPTIONS.map((option) => {
+                    const Icon = option.icon;
+                    const isSelected = formData.attendance === option.value;
+                    return (
+                      <label
+                        key={option.value}
+                        className={`relative flex flex-col p-3.5 rounded-xl border cursor-pointer transition-all ${
+                          isSelected
+                            ? 'bg-[#D4AF37]/15 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.2)]'
+                            : 'bg-[#0B132B]/75 border-[#D4AF37]/25 hover:border-[#D4AF37]/55'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="attendance"
+                          value={option.value}
+                          checked={isSelected}
+                          onChange={() =>
+                            handleFieldChange('attendance', option.value)
+                          }
+                          className="sr-only"
+                        />
+                        <div className="flex items-center justify-between mb-1.5">
+                          <Icon
+                            className={`w-4 h-4 ${
+                              isSelected ? 'text-[#D4AF37]' : 'text-slate-400'
+                            }`}
+                          />
+                          <span
+                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                              isSelected
+                                ? 'border-[#D4AF37]'
+                                : 'border-slate-500'
+                            }`}
+                          >
+                            {isSelected && (
+                              <span className="w-2 h-2 rounded-full bg-[#D4AF37]" />
+                            )}
+                          </span>
+                        </div>
+                        <span className="text-xs sm:text-sm font-bold text-[#F8FAFC]">
+                          {option.label}
+                        </span>
+                        <span className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                          {option.sublabel}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {errors.attendance && (
+                  <p className="mt-1.5 text-xs text-rose-400 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{errors.attendance}</span>
+                  </p>
+                )}
+              </div>
+
+              {/* 5. Favourite Teacher */}
+              <div id="field-favTeacher">
+                <label
+                  htmlFor="favTeacher"
+                  className="block text-sm font-medium text-[#F8FAFC] mb-1.5"
+                >
+                  Favourite Teacher at DAV Khagaul{' '}
+                  <span className="text-[#D4AF37]">*</span>
+                </label>
+                <input
+                  id="favTeacher"
+                  type="text"
+                  value={formData.favTeacher}
+                  onChange={(e) =>
+                    handleFieldChange('favTeacher', e.target.value)
+                  }
+                  placeholder="Enter teacher's name"
+                  className={`w-full px-4 py-3 rounded-xl bg-[#0B132B]/90 text-[#F8FAFC] placeholder-slate-500 text-sm border transition-colors focus:outline-none ${
+                    errors.favTeacher
+                      ? 'border-rose-500 focus:border-rose-400'
+                      : 'border-[#D4AF37]/30 focus:border-[#D4AF37]'
+                  }`}
+                />
+                {errors.favTeacher && (
+                  <p className="mt-1.5 text-xs text-rose-400 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{errors.favTeacher}</span>
+                  </p>
+                )}
+              </div>
+
+              {/* 6. Favourite Song */}
+              <div id="field-favSong">
+                <label
+                  htmlFor="favSong"
+                  className="block text-sm font-medium text-[#F8FAFC] mb-1.5"
+                >
+                  Favourite Song <span className="text-[#D4AF37]">*</span>
+                </label>
+                <div className="relative">
+                  <Music className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="favSong"
+                    type="text"
+                    value={formData.favSong}
+                    onChange={(e) =>
+                      handleFieldChange('favSong', e.target.value)
+                    }
+                    placeholder="Song name & artist for the ceremony playlist"
+                    className={`w-full pl-10 pr-4 py-3 rounded-xl bg-[#0B132B]/90 text-[#F8FAFC] placeholder-slate-500 text-sm border transition-colors focus:outline-none ${
+                      errors.favSong
+                        ? 'border-rose-500 focus:border-rose-400'
+                        : 'border-[#D4AF37]/30 focus:border-[#D4AF37]'
+                    }`}
+                  />
+                </div>
+                {errors.favSong && (
+                  <p className="mt-1.5 text-xs text-rose-400 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{errors.favSong}</span>
+                  </p>
+                )}
+              </div>
+
+              {/* 7. 2 Compulsory Photos */}
+              <div className="pt-2 border-t border-[#D4AF37]/20 space-y-5">
+                <div>
+                  <h2 className="text-base font-semibold text-[#F8FAFC] flex items-center gap-2">
+                    <ImageIcon className="w-4 h-4 text-[#D4AF37]" />
+                    <span>
+                      2 Compulsory Photos for Custom Batch Magazine{' '}
+                      <span className="text-[#D4AF37]">*</span>
+                    </span>
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Upload strictly 1 image in each box below.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div id="field-schoolMemoryPhoto">
+                    <PhotoUploadBox
+                      id="school-memory-upload"
+                      label="Upload Box 1: School Memory Photo"
+                      sublabel="A candid photo with friends, teachers, or on campus."
+                      photoData={schoolMemoryPhoto}
+                      error={errors.schoolMemoryPhoto}
+                      onFileSelect={(data, err) => {
+                        setSchoolMemoryPhoto(data);
+                        setErrors((prev) => ({
+                          ...prev,
+                          schoolMemoryPhoto: err
+                        }));
+                      }}
+                    />
+                  </div>
+
+                  <div id="field-soloPhoto">
+                    <PhotoUploadBox
+                      id="solo-photo-upload"
+                      label="Upload Box 2: Personal / Solo Photo"
+                      sublabel="A clear solo portrait for your individual spotlight."
+                      photoData={soloPhoto}
+                      error={errors.soloPhoto}
+                      onFileSelect={(data, err) => {
+                        setSoloPhoto(data);
+                        setErrors((prev) => ({
+                          ...prev,
+                          soloPhoto: err
+                        }));
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {errors.submit && (
+                <div className="p-3.5 rounded-xl bg-rose-950/50 border border-rose-500/50 text-xs sm:text-sm text-rose-300 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{errors.submit}</span>
+                </div>
+              )}
+
+              {/* Submit Button */}
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-xl text-base font-bold text-[#0B132B] bg-gradient-to-r from-[#D4AF37] via-[#F3D06B] to-[#D4AF37] hover:brightness-110 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-[0_10px_30px_rgba(212,175,55,0.4)] cursor-pointer"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Clock className="w-5 h-5 animate-spin" />
+                      <span>
+                        {submitStatusText || 'Confirming your spot...'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Submit &amp; Confirm My Spot</span>
+                      <ArrowRight className="w-5 h-5" />
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 3: PHONE-ONLY STATUS & "UNLOCK YOUR MEMORIES" PASS PAGE ('/status')
+// ============================================================================
+function StudentStatusPage({
+  onNavigate,
+  submissions,
+  onSyncSubmissions,
+  preloadedStudent,
+  onClearPreloaded,
+  onUpdateAttendance
+}) {
+  const [whatsappInput, setWhatsappInput] = useState(
+    preloadedStudent ? normalizePhone10(preloadedStudent.whatsapp) : ''
+  );
+  const [formError, setFormError] = useState('');
+  const [isChecking, setIsChecking] = useState(false);
+  const [lookupResult, setLookupResult] = useState(
+    preloadedStudent
+      ? { type: 'confirmed', record: preloadedStudent, autoRedirected: true }
+      : null
+  );
+
+  useEffect(() => {
+    if (preloadedStudent) {
+      setWhatsappInput(normalizePhone10(preloadedStudent.whatsapp));
+      setLookupResult({
+        type: 'confirmed',
+        record: preloadedStudent,
+        autoRedirected: true
+      });
+    }
+  }, [preloadedStudent]);
+
+  const handleWhatsAppInput = (raw) => {
+    let digits = raw.replace(/\D/g, '');
+    if (digits.length === 12 && digits.startsWith('91')) {
+      digits = digits.slice(2);
+    }
+    setWhatsappInput(digits.slice(0, 10));
+    if (formError) setFormError('');
+  };
+
+  const handleStudentStatusLookup = async (e) => {
+    e.preventDefault();
+    setFormError('');
+    if (onClearPreloaded) onClearPreloaded();
+
+    if (!/^[6-9]\d{9}$/.test(whatsappInput)) {
+      setFormError('Please enter a valid 10-digit WhatsApp mobile number.');
+      return;
+    }
+
+    setIsChecking(true);
+
+    try {
+      let latestList = submissions;
+      try {
+        latestList = await fetchLiveSubmissionsFromSheet();
+        if (onSyncSubmissions) {
+          onSyncSubmissions(latestList);
+        }
+      } catch {
+        // Fallback to locally cached submissions if offline
+      }
+
+      const matchedRecord = latestList.find(
+        (item) => normalizePhone10(item.whatsapp) === whatsappInput
+      );
+
+      if (!matchedRecord) {
+        setLookupResult({ type: 'not_found' });
+      } else {
+        setLookupResult({ type: 'confirmed', record: matchedRecord });
+      }
+    } catch {
+      setFormError('Unable to check status right now. Please try again.');
+    } finally {
+      setIsChecking(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0B132B] text-[#F8FAFC] relative overflow-x-hidden py-8 sm:py-12 px-4 sm:px-6 flex flex-col justify-between">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden z-0"
+      >
+        <div className="absolute -top-28 left-1/2 -translate-x-1/2 w-[620px] h-[380px] rounded-full bg-[#D4AF37]/10 blur-[120px]" />
+        <div className="absolute bottom-0 right-0 w-[450px] h-[350px] rounded-full bg-indigo-600/15 blur-[130px]" />
+      </div>
+
+      <div className="relative z-10 max-w-xl mx-auto w-full">
+        {/* Top Back Link */}
+        <div className="mb-8 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate('/')}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium text-[#F5E1A4] bg-white/[0.04] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/30 transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+            <span>Back to Invite</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('/form')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-[#D4AF37] bg-white/[0.04] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/30 transition-colors cursor-pointer"
+          >
+            <span>New RSVP</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* Centered Phone-Only Login Card */}
+        <div className="rounded-3xl bg-[#101A3B]/85 backdrop-blur-xl border border-[#D4AF37]/40 p-6 sm:p-10 shadow-[0_24px_64px_rgba(0,0,0,0.6)]">
+          <div className="text-center mb-7">
+            <div className="w-14 h-14 rounded-2xl bg-[#D4AF37]/15 border border-[#D4AF37]/40 flex items-center justify-center mx-auto mb-4">
+              <Ticket className="w-7 h-7 text-[#D4AF37]" />
+            </div>
+            <span className="inline-block text-[11px] font-bold uppercase tracking-[0.2em] text-[#D4AF37] mb-1.5">
+              DAV Khagaul • Batch of 2026–27
+            </span>
+            <h1 className="font-serif-display text-2xl sm:text-3xl md:text-4xl font-bold text-[#F8FAFC]">
+              Check Your Confirmation
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-300 mt-2">
+              Enter your 10-digit WhatsApp number to check your status, update
+              your attendance, and unlock your downloadable keepsake pass.
+            </p>
+          </div>
+
+          <form onSubmit={handleStudentStatusLookup} className="space-y-4">
+            <div>
+              <label
+                htmlFor="status-whatsapp"
+                className="block text-sm font-medium text-[#F8FAFC] mb-1.5"
+              >
+                10-Digit WhatsApp Number{' '}
+                <span className="text-[#D4AF37]">*</span>
+              </label>
+              <div className="relative flex items-center">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-3 rounded-l-xl bg-[#16234D] border border-r-0 border-[#D4AF37]/30 text-sm font-semibold text-[#D4AF37] select-none">
+                  <Phone className="w-3.5 h-3.5" />
+                  +91
+                </span>
+                <input
+                  id="status-whatsapp"
+                  type="tel"
+                  inputMode="numeric"
+                  value={whatsappInput}
+                  onChange={(e) => handleWhatsAppInput(e.target.value)}
+                  placeholder="Enter 10-digit WhatsApp number"
+                  className="w-full px-4 py-3 rounded-r-xl bg-[#0B132B]/90 text-[#F8FAFC] placeholder-slate-500 text-sm border border-[#D4AF37]/30 focus:border-[#D4AF37] focus:outline-none transition-colors"
+                />
+              </div>
+            </div>
+
+            {formError && (
+              <p className="text-xs text-rose-400 flex items-center gap-1.5 pt-0.5">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{formError}</span>
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={isChecking}
+              className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm sm:text-base font-bold text-[#0B132B] bg-gradient-to-r from-[#D4AF37] via-[#F3D06B] to-[#D4AF37] hover:brightness-110 active:scale-[0.99] disabled:opacity-60 transition-all shadow-[0_8px_28px_rgba(212,175,55,0.4)] cursor-pointer"
+            >
+              {isChecking ? (
+                <>
+                  <Clock className="w-4 h-4 animate-spin" />
+                  <span>Checking Record...</span>
+                </>
+              ) : (
+                <>
+                  <Search className="w-4 h-4" />
+                  <span>Unlock My Memories</span>
+                </>
+              )}
+            </button>
+          </form>
+        </div>
+
+        {/* LOOKUP RESULT STATES */}
+        {lookupResult && (
+          <div className="mt-7 animate-fade-in space-y-4">
+            {lookupResult.autoRedirected && (
+              <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 px-4 py-3 text-center text-xs sm:text-sm text-emerald-200">
+                You’ve already submitted the form with{' '}
+                <strong>+91 {whatsappInput}</strong> — logged you right in!
+              </div>
+            )}
+
+            {lookupResult.type === 'confirmed' && (
+              <UnlockMemoriesPassCard
+                student={lookupResult.record}
+                onUpdateAttendance={(id, whatsapp, newAtt) => {
+                  setLookupResult((prev) =>
+                    prev && prev.record
+                      ? {
+                          ...prev,
+                          record: { ...prev.record, attendance: newAtt }
+                        }
+                      : prev
+                  );
+                  if (onUpdateAttendance) {
+                    onUpdateAttendance(id, whatsapp, newAtt);
+                  }
+                }}
+              />
+            )}
+
+            {lookupResult.type === 'not_found' && (
+              <div className="rounded-3xl bg-[#101A3B]/90 backdrop-blur-xl border border-rose-500/40 p-6 sm:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.55)] text-center">
+                <div className="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/35 flex items-center justify-center mx-auto mb-3.5">
+                  <AlertCircle className="w-6 h-6 text-rose-400" />
+                </div>
+
+                <h2 className="font-serif-display text-xl sm:text-2xl font-bold text-[#F8FAFC] mb-2">
+                  No Submission Found
+                </h2>
+
+                <p className="text-sm text-slate-300 max-w-md mx-auto mb-6 leading-relaxed">
+                  We couldn’t find an entry registered with WhatsApp{' '}
+                  <strong className="text-[#F8FAFC]">+91 {whatsappInput}</strong>
+                  . Fill out the quick form now to confirm your spot!
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/form')}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-[#0B132B] bg-gradient-to-r from-[#D4AF37] via-[#F3D06B] to-[#D4AF37] hover:brightness-110 transition-all cursor-pointer"
+                >
+                  <span>Confirm Your Spot Now</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <footer className="relative z-10 mt-14 text-center text-xs sm:text-sm text-slate-400">
+        <p>DAV Public School, Khagaul • Batch of 2026–27</p>
+      </footer>
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 4: PASSWORD-PROTECTED ORGANIZER DASHBOARD ('/dashboard')
+// ============================================================================
+function OrganizerDashboardPage({
+  onNavigate,
+  submissions,
+  onSyncSubmissions
+}) {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [passcodeInput, setPasscodeInput] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [isLoadingRows, setIsLoadingRows] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeStreamFilter, setActiveStreamFilter] = useState('All');
+  const [previewPhotoModal, setPreviewPhotoModal] = useState(null);
+
+  const loadFromGoogleSheet = async () => {
+    setIsLoadingRows(true);
+    try {
+      const liveRows = await fetchLiveSubmissionsFromSheet();
+      if (onSyncSubmissions) {
+        onSyncSubmissions(liveRows);
+      }
+    } catch {
+      // Keep cached rows if offline
+    } finally {
+      setIsLoadingRows(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadFromGoogleSheet();
+    }
+  }, [isAuthenticated]);
+
+  const handleOrganizerLogin = (e) => {
+    e.preventDefault();
+    if (passcodeInput.trim() === ORGANIZER_PASSCODE) {
+      setIsAuthenticated(true);
+      setAuthError('');
+    } else {
+      setAuthError('Incorrect Organizer ID. Please try again.');
+    }
+  };
+
+  const totalSubmissions = submissions.length;
+  const comingYesCount = submissions.filter(
+    (s) => s.attendance === "Yes, I'm Coming"
+  ).length;
+  const cantSayCount = submissions.filter(
+    (s) => s.attendance === "Can't Say Yet"
+  ).length;
+  const notComingCount = submissions.filter(
+    (s) => s.attendance === "No, Can't Make It"
+  ).length;
+
+  const filteredRows = submissions.filter((student) => {
+    if (
+      activeStreamFilter !== 'All' &&
+      student.stream !== activeStreamFilter
+    ) {
+      return false;
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      student.fullName.toLowerCase().includes(q) ||
+      student.stream.toLowerCase().includes(q) ||
+      student.section.toLowerCase().includes(q) ||
+      String(student.whatsapp).includes(q) ||
+      String(student.favSong).toLowerCase().includes(q) ||
+      String(student.favTeacher).toLowerCase().includes(q)
+    );
+  });
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#0B132B] text-[#F8FAFC] relative overflow-x-hidden py-8 px-4 sm:px-6 flex flex-col justify-between">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 overflow-hidden z-0"
+        >
+          <div className="absolute -top-28 left-1/2 -translate-x-1/2 w-[560px] h-[360px] rounded-full bg-[#D4AF37]/10 blur-[120px]" />
+        </div>
+
+        <div className="relative z-10 max-w-md mx-auto w-full my-auto">
+          <div className="mb-6">
+            <button
+              type="button"
+              onClick={() => onNavigate('/')}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium text-[#F5E1A4] bg-white/[0.04] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/30 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 text-[#D4AF37]" />
+              <span>Back to Invite</span>
+            </button>
+          </div>
+
+          <div className="rounded-3xl bg-[#101A3B]/90 backdrop-blur-xl border border-[#D4AF37]/40 p-7 sm:p-9 shadow-[0_24px_64px_rgba(0,0,0,0.65)]">
+            <div className="w-14 h-14 rounded-2xl bg-[#D4AF37]/15 border border-[#D4AF37]/40 flex items-center justify-center mx-auto mb-4">
+              <ShieldCheck className="w-7 h-7 text-[#D4AF37]" />
+            </div>
+
+            <div className="text-center mb-6">
+              <span className="inline-block text-[11px] font-bold uppercase tracking-[0.2em] text-[#D4AF37] mb-1">
+                Class 11 Organizing Committee
+              </span>
+              <h1 className="font-serif-display text-2xl sm:text-3xl font-bold text-[#F8FAFC]">
+                Organizer Dashboard
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300 mt-1.5">
+                Enter the Organizer ID to view all Class 12 submissions,
+                playlist picks, and photos for the custom batch magazine.
+              </p>
+            </div>
+
+            <form onSubmit={handleOrganizerLogin} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="org-passcode"
+                  className="block text-sm font-medium text-[#F8FAFC] mb-1.5"
+                >
+                  Organizer ID
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="org-passcode"
+                    type="password"
+                    value={passcodeInput}
+                    onChange={(e) => {
+                      setPasscodeInput(e.target.value);
+                      if (authError) setAuthError('');
+                    }}
+                    placeholder="Enter Organizer ID"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#0B132B]/90 text-[#F8FAFC] placeholder-slate-500 text-sm border border-[#D4AF37]/30 focus:border-[#D4AF37] focus:outline-none transition-colors"
+                  />
+                </div>
+                {authError && (
+                  <p className="mt-1.5 text-xs text-rose-400 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{authError}</span>
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm sm:text-base font-bold text-[#0B132B] bg-gradient-to-r from-[#D4AF37] via-[#F3D06B] to-[#D4AF37] hover:brightness-110 transition-all shadow-[0_8px_25px_rgba(212,175,55,0.4)] cursor-pointer"
+              >
+                <KeyRound className="w-4 h-4" />
+                <span>Unlock Dashboard</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#0B132B] text-[#F8FAFC] relative overflow-x-hidden pb-16">
+      {previewPhotoModal && (
+        <div
+          onClick={() => setPreviewPhotoModal(null)}
+          style={{ position: 'fixed', inset: 0, zIndex: 70 }}
+          className="bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-lg w-full rounded-3xl bg-[#101A3B] border border-[#D4AF37]/50 p-4 sm:p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-bold text-[#F5E1A4]">
+                {previewPhotoModal.title}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPreviewPhotoModal(null)}
+                className="text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <img
+              src={previewPhotoModal.url}
+              alt={previewPhotoModal.title}
+              className="w-full max-h-[70vh] object-contain rounded-2xl bg-[#0B132B]"
+            />
+          </div>
+        </div>
+      )}
+
+      <header className="sticky top-0 z-40 bg-[#0B132B]/85 backdrop-blur-md border-b border-[#D4AF37]/25">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/40 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4 text-[#D4AF37]" />
+            </div>
+            <div className="truncate">
+              <span className="font-serif-display text-sm sm:text-base font-bold text-[#F8FAFC] block truncate">
+                Class 11 Magazine &amp; RSVP Dashboard
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={loadFromGoogleSheet}
+              disabled={isLoadingRows}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#F5E1A4] bg-white/[0.05] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/30 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-[#D4AF37] ${
+                  isLoadingRows ? 'animate-spin' : ''
+                }`}
+              />
+              <span>{isLoadingRows ? 'Syncing...' : 'Refresh'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('/')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#F5E1A4] bg-white/[0.05] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/30 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#D4AF37]" />
+              <span>Public Invite</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsAuthenticated(false);
+                setPasscodeInput('');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Lock</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-8">
+        {/* Top Summary Stats Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-[#D4AF37]/30 p-5">
+            <span className="text-xs text-slate-400 font-medium">
+              Total Confirmed
+            </span>
+            <p className="font-serif-display text-3xl font-bold text-[#F8FAFC] mt-1">
+              {totalSubmissions}
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-emerald-500/30 p-5">
+            <span className="text-xs text-emerald-300/80 font-medium">
+              Coming (Yes)
+            </span>
+            <p className="font-serif-display text-3xl font-bold text-emerald-300 mt-1">
+              {comingYesCount}
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-amber-400/35 p-5">
+            <span className="text-xs text-amber-300/85 font-medium">
+              Can't Say Yet
+            </span>
+            <p className="font-serif-display text-3xl font-bold text-amber-300 mt-1">
+              {cantSayCount}
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-rose-400/35 p-5">
+            <span className="text-xs text-rose-300/85 font-medium">
+              Not Coming
+            </span>
+            <p className="font-serif-display text-3xl font-bold text-rose-300 mt-1">
+              {notComingCount}
+            </p>
+          </div>
+        </div>
+
+        {/* Search & Stream Filter Controls */}
+        <div className="rounded-3xl bg-[#101A3B]/85 backdrop-blur-xl border border-[#D4AF37]/35 p-5 sm:p-7 shadow-[0_20px_55px_rgba(0,0,0,0.5)]">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+            <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-[#0B132B] border border-[#D4AF37]/25 self-start">
+              {['All', ...STREAM_OPTIONS].map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setActiveStreamFilter(tab)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    activeStreamFilter === tab
+                      ? 'bg-gradient-to-r from-[#D4AF37] to-[#F3D06B] text-[#0B132B] shadow'
+                      : 'text-slate-300 hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full lg:w-80">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name, phone, teacher, or song..."
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0B132B]/90 text-[#F8FAFC] placeholder-slate-500 text-xs sm:text-sm border border-[#D4AF37]/30 focus:border-[#D4AF37] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {isLoadingRows && submissions.length === 0 ? (
+            <div className="text-center py-12 text-slate-300 text-sm flex items-center justify-center gap-2">
+              <Clock className="w-4 h-4 animate-spin text-[#D4AF37]" />
+              <span>Loading submissions from Google Sheet...</span>
+            </div>
+          ) : filteredRows.length === 0 ? (
+            <div className="text-center py-12 text-slate-400 text-sm">
+              {submissions.length === 0
+                ? 'No student submissions recorded yet.'
+                : 'No student submissions match the selected filter or search query.'}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredRows.map((student) => (
+                <div
+                  key={student.id}
+                  className="rounded-2xl border bg-[#0B132B]/75 border-[#D4AF37]/30 hover:border-[#D4AF37]/60 p-4 sm:p-5 transition-colors"
+                >
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                    <div className="lg:col-span-5 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-serif-display text-lg font-bold text-[#F8FAFC]">
+                          {student.fullName}
+                        </h3>
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+                          Confirmed
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-[#F5E1A4] font-medium">
+                        {student.stream} • Sec {student.section}
+                      </p>
+                      <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                        <Phone className="w-3.5 h-3.5 text-[#D4AF37]" />
+                        <span>+91 {normalizePhone10(student.whatsapp)}</span>
+                        <span className="text-slate-600">•</span>
+                        <span className="text-slate-300">
+                          {student.attendance}
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="lg:col-span-4 space-y-1.5">
+                      <p className="text-xs text-slate-300 flex items-center gap-1.5">
+                        <Music className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                        <span className="truncate">{student.favSong}</span>
+                      </p>
+                      <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                        <GraduationCap className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                        <span className="truncate">
+                          Fav Teacher: {student.favTeacher}
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="lg:col-span-3 flex flex-wrap items-center justify-start lg:justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewPhotoModal({
+                            title: `${student.fullName} — School Memory Photo`,
+                            url: student.schoolPhotoUrl
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-white/[0.05] hover:bg-[#D4AF37]/15 text-[#F8FAFC] border border-[#D4AF37]/25 transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-[#D4AF37]" />
+                        <span>School Photo</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewPhotoModal({
+                            title: `${student.fullName} — Personal / Solo Photo`,
+                            url: student.soloPhotoUrl
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-white/[0.05] hover:bg-[#D4AF37]/15 text-[#F8FAFC] border border-[#D4AF37]/25 transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-[#D4AF37]" />
+                        <span>Solo Photo</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+// ============================================================================
+// MAIN APP COMPONENT (Client-Side Routing: '/', '/form', '/status', '/dashboard')
+// ============================================================================
+export default function App() {
+  const [submissions, setSubmissions] = useState([]);
+  const [preloadedStatusStudent, setPreloadedStatusStudent] = useState(null);
+
+  const resolveRoute = (pathname) => {
+    if (pathname === '/form') return '/form';
+    if (pathname === '/status') return '/status';
+    if (pathname === '/dashboard') return '/dashboard';
+    return '/';
+  };
+
+  const [route, setRoute] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return resolveRoute(window.location.pathname);
+    }
+    return '/';
+  });
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setRoute(resolveRoute(window.location.pathname));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigateTo = (targetPath) => {
+    const normalized = resolveRoute(targetPath);
+    if (normalized !== '/status') {
+      setPreloadedStatusStudent(null);
+    }
+    if (normalized === route) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    try {
+      window.history.pushState({}, '', normalized);
+    } catch {
+      // Safe fallback in sandboxed iframe environments
+    }
+    setRoute(normalized);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleAddSubmission = (newRecord) => {
+    setSubmissions((prev) => [newRecord, ...prev]);
+  };
+
+  const handleUpdateAttendanceLocally = (id, whatsapp, newAttendance) => {
+    const phone10 = normalizePhone10(whatsapp);
+    setSubmissions((prev) =>
+      prev.map((item) =>
+        item.id === id || normalizePhone10(item.whatsapp) === phone10
+          ? { ...item, attendance: newAttendance }
+          : item
+      )
+    );
+  };
+
+  const handleAutoLoginToStatus = (existingStudent) => {
+    setPreloadedStatusStudent(existingStudent);
+    try {
+      window.history.pushState({}, '', '/status');
+    } catch {
+      // Safe fallback
+    }
+    setRoute('/status');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+
+        body {
+          font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+          background-color: #0B132B;
+          color: #F8FAFC;
+          margin: 0;
+          padding: 0;
+          -webkit-font-smoothing: antialiased;
+        }
+
+        .font-serif-display {
+          font-family: 'Playfair Display', Georgia, serif;
+        }
+
+        @keyframes fadeIn {
+          from {
+            opacity: 0;
+            transform: translateY(12px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        .animate-fade-in {
+          animation: fadeIn 0.65s ease-out forwards;
+        }
+      `}</style>
+
+      {route === '/form' ? (
+        <ConfirmationFormPage
+          onNavigate={navigateTo}
+          submissions={submissions}
+          onAddSubmission={handleAddSubmission}
+          onSyncSubmissions={setSubmissions}
+          onAutoLoginToStatus={handleAutoLoginToStatus}
+          onUpdateAttendance={handleUpdateAttendanceLocally}
+        />
+      ) : route === '/status' ? (
+        <StudentStatusPage
+          onNavigate={navigateTo}
+          submissions={submissions}
+          onSyncSubmissions={setSubmissions}
+          preloadedStudent={preloadedStatusStudent}
+          onClearPreloaded={() => setPreloadedStatusStudent(null)}
+          onUpdateAttendance={handleUpdateAttendanceLocally}
+        />
+      ) : route === '/dashboard' ? (
+        <OrganizerDashboardPage
+          onNavigate={navigateTo}
+          submissions={submissions}
+          onSyncSubmissions={setSubmissions}
+        />
+      ) : (
+        <HomePage onNavigate={navigateTo} />
+      )}
+    </>
+  );
+}
