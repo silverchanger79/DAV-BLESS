@@ -962,7 +962,7 @@ function HomePage({ onNavigate }) {
           <RevealBlock delay={300}>
             <p className="text-base sm:text-xl text-[#F5E1A4] leading-relaxed font-normal">
               Before you step out of DAV Khagaul into the world, join us for
-              one unforgettable evening of blessings, music, and memories.
+              one unforgettable day of blessings, music, and memories.
             </p>
           </RevealBlock>
         </div>
