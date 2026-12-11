@@ -8,11 +8,10 @@ import {
   ArrowLeft,
   Flame,
   Music,
-  Image as ImageIcon,
+  Mic,
   CheckCircle2,
   XCircle,
   HelpCircle,
-  Upload,
   RefreshCw,
   AlertCircle,
   GraduationCap,
@@ -27,21 +26,24 @@ import {
   Ticket,
   KeyRound,
   LogOut,
-  Eye,
   Download,
-  BookHeart
+  BookHeart,
+  Plus,
+  Trash2,
+  SlidersHorizontal,
+  UserCheck,
+  UserX,
+  PartyPopper
 } from 'lucide-react';
 
 // ============================================================================
-// LIVE API & ORGANIZER CONFIGURATION
+// LIVE API & MASTER ADMIN CONFIGURATION
 // ============================================================================
 
-const ORGANIZER_PASSCODE = '#2611A';
-
-const IMGBB_API_KEY = 'd27bc238304460d312274da2eab710cb';
+const MASTER_ADMIN_ID = '#2611A';
 
 const GOOGLE_SHEET_WEB_APP_URL =
-  'https://script.google.com/macros/s/AKfycbxFPpjc4pywk9Qctsh9A-Z2i0akv7LCarmLSQWBDKlSbiwqH3LVt9SxsV2fiUd2bihlLg/exec';
+  'https://script.google.com/macros/s/AKfycby1xqpfsSmqQs-nlOJWArs8uTGegdreWlNkCPWACBALkdnOnpvxKN6BXppkJDX2LEwF_Q/exec';
 
 const STREAM_OPTIONS = [
   '12 Science (PCM)',
@@ -87,7 +89,7 @@ const ATTENDANCE_OPTIONS = [
   {
     value: "No, Can't Make It",
     label: "No, Can't Make It",
-    sublabel: 'Still sending my photos & song',
+    sublabel: 'Still sending my song & wishes',
     icon: XCircle
   },
   {
@@ -98,41 +100,43 @@ const ATTENDANCE_OPTIONS = [
   }
 ];
 
+const DEFAULT_CUSTOM_PERMISSIONS = {
+  viewAttendance: true,
+  viewStage: true,
+  viewFavSongs: true,
+  viewFavTeachers: false,
+  viewPhones: false,
+  exportCsv: false
+};
+
+const FULL_ADMIN_PERMISSIONS = {
+  viewAttendance: true,
+  viewStage: true,
+  viewFavSongs: true,
+  viewFavTeachers: true,
+  viewPhones: true,
+  exportCsv: true
+};
+
 // ============================================================================
-// API HELPER FUNCTIONS (ImgBB + Google Sheets Apps Script)
+// GOOGLE SHEETS APPS SCRIPT API HELPERS
 // ============================================================================
 
-async function uploadImageToImgBB(file: File): Promise<string> {
-  const formData = new FormData();
-  formData.append('image', file);
-
+async function fetchLiveSheetBundle() {
   const response = await fetch(
-    `https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`,
-    {
-      method: 'POST',
-      body: formData
-    }
-  );
-
-  const result = await response.json();
-  if (!result.success || !result.data?.url) {
-    throw new Error('Failed to upload image to ImgBB.');
-  }
-  return result.data.url;
-}
-
-async function fetchLiveSubmissionsFromSheet() {
-  const response = await fetch(
-    `${GOOGLE_SHEET_WEB_APP_URL}?action=list&t=${Date.now()}`,
+    `${GOOGLE_SHEET_WEB_APP_URL}?action=all&t=${Date.now()}`,
     {
       method: 'GET'
     }
   );
   const data = await response.json();
-  if (!data.success || !Array.isArray(data.submissions)) {
+  if (!data.ok || !Array.isArray(data.submissions)) {
     throw new Error('Failed to fetch records from Google Sheet.');
   }
-  return data.submissions;
+  return {
+    submissions: data.submissions,
+    organizers: Array.isArray(data.organizers) ? data.organizers : []
+  };
 }
 
 async function createSubmissionInSheet(record: any) {
@@ -169,10 +173,61 @@ async function updateAttendanceInSheet(
   });
 }
 
+async function upsertOrganizerInSheet(payload: any) {
+  await fetch(GOOGLE_SHEET_WEB_APP_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8'
+    },
+    body: JSON.stringify({
+      action: 'upsertOrganizer',
+      adminId: MASTER_ADMIN_ID,
+      ...payload
+    })
+  });
+}
+
+async function deleteOrganizerInSheet(organizerId: string) {
+  await fetch(GOOGLE_SHEET_WEB_APP_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8'
+    },
+    body: JSON.stringify({
+      action: 'deleteOrganizer',
+      adminId: MASTER_ADMIN_ID,
+      organizerId
+    })
+  });
+}
+
 function normalizePhone10(raw: string): string {
   return String(raw || '')
     .replace(/\D/g, '')
     .slice(-10);
+}
+
+function isYes(val: any): boolean {
+  return String(val || '').trim().toLowerCase() === 'yes';
+}
+
+function formatStageSummary(student: any): string {
+  const singing = isYes(student.singingParticipation);
+  const speech = isYes(student.speechParticipation);
+  if (singing && speech) {
+    return `Singing (${student.songName || 'TBD'}) + Speech (${
+      student.speechTopic || 'TBD'
+    })`;
+  }
+  if (singing) {
+    return `Singing: ${student.songName || 'TBD'}`;
+  }
+  if (speech) {
+    return `Speech: ${student.speechTopic || 'TBD'}`;
+  }
+  return 'No, Just Enjoying the Show';
 }
 
 // ============================================================================
@@ -181,27 +236,27 @@ function normalizePhone10(raw: string): string {
 function downloadSouvenirPassImage(student: any) {
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
-  canvas.height = 660;
+  canvas.height = 680;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
   // Background Deep Royal Navy Gradient
-  const bgGrad = ctx.createLinearGradient(0, 0, 1080, 660);
+  const bgGrad = ctx.createLinearGradient(0, 0, 1080, 680);
   bgGrad.addColorStop(0, '#13204A');
   bgGrad.addColorStop(0.5, '#0B132B');
   bgGrad.addColorStop(1, '#070C1D');
   ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, 1080, 660);
+  ctx.fillRect(0, 0, 1080, 680);
 
   // Outer Gold Border
   ctx.strokeStyle = '#D4AF37';
   ctx.lineWidth = 5;
-  ctx.strokeRect(28, 28, 1024, 604);
+  ctx.strokeRect(28, 28, 1024, 624);
 
   // Inner Subtle Gold Frame
   ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(42, 42, 996, 576);
+  ctx.strokeRect(42, 42, 996, 596);
 
   // Top Overline
   ctx.fillStyle = '#D4AF37';
@@ -241,53 +296,67 @@ function downloadSouvenirPassImage(student: any) {
   // Senior Name
   ctx.fillStyle = '#94A3B8';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('SENIOR NAME', 76, 276);
+  ctx.fillText('SENIOR NAME', 76, 272);
 
   ctx.fillStyle = '#D4AF37';
-  ctx.font = 'bold 44px Georgia, serif';
-  ctx.fillText(String(student.fullName || '').toUpperCase(), 76, 326);
+  ctx.font = 'bold 42px Georgia, serif';
+  ctx.fillText(String(student.fullName || '').toUpperCase(), 76, 320);
 
   // Class & Stream
   ctx.fillStyle = '#94A3B8';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('CLASS & STREAM', 76, 384);
+  ctx.fillText('CLASS & STREAM', 76, 372);
 
   ctx.fillStyle = '#F8FAFC';
-  ctx.font = 'bold 26px sans-serif';
-  ctx.fillText(`${student.stream} — Sec ${student.section}`, 76, 418);
+  ctx.font = 'bold 25px sans-serif';
+  ctx.fillText(`${student.stream} — Sec ${student.section}`, 76, 404);
 
   // Attendance
   ctx.fillStyle = '#94A3B8';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('RSVP STATUS', 580, 384);
+  ctx.fillText('RSVP STATUS', 580, 372);
 
   ctx.fillStyle = '#6EE7B7';
-  ctx.font = 'bold 26px sans-serif';
-  ctx.fillText(String(student.attendance || 'Confirmed'), 580, 418);
+  ctx.font = 'bold 25px sans-serif';
+  ctx.fillText(String(student.attendance || 'Confirmed'), 580, 404);
 
   // Playlist Track
   ctx.fillStyle = '#94A3B8';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('YOUR PLAYLIST TRACK', 76, 476);
+  ctx.fillText('YOUR PLAYLIST TRACK', 76, 456);
 
   ctx.fillStyle = '#F5E1A4';
-  ctx.font = '22px sans-serif';
+  ctx.font = '21px sans-serif';
   const songText = String(student.favSong || '');
   ctx.fillText(
-    songText.length > 58 ? songText.slice(0, 55) + '...' : songText,
+    songText.length > 56 ? songText.slice(0, 53) + '...' : songText,
     76,
-    508
+    486
+  );
+
+  // Stage Spotlight
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText('STAGE PARTICIPATION', 76, 534);
+
+  ctx.fillStyle = '#F8FAFC';
+  ctx.font = '20px sans-serif';
+  const stageText = formatStageSummary(student);
+  ctx.fillText(
+    stageText.length > 62 ? stageText.slice(0, 59) + '...' : stageText,
+    76,
+    562
   );
 
   // Bottom Fun Note
   ctx.fillStyle = 'rgba(212, 175, 55, 0.12)';
-  ctx.fillRect(76, 540, 928, 52);
+  ctx.fillRect(76, 586, 928, 44);
   ctx.fillStyle = '#E2E8F0';
-  ctx.font = '17px sans-serif';
+  ctx.font = '16px sans-serif';
   ctx.fillText(
     'No stress! Bringing this pass is not required — just a fun keepsake while we wait for you.',
     96,
-    572
+    614
   );
 
   // Trigger Download
@@ -307,7 +376,7 @@ function useScrollReveal(
   options = { threshold: 0.15, rootMargin: '0px 0px -40px 0px' }
 ) {
   const [isVisible, setIsVisible] = useState(false);
-  const ref = useRef(null);
+  const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const element = ref.current;
@@ -324,13 +393,21 @@ function useScrollReveal(
     return () => observer.disconnect();
   }, [options.threshold, options.rootMargin]);
 
-  return [ref, isVisible];
+  return [ref, isVisible] as const;
 }
 
 // ============================================================================
 // REUSABLE SCROLL-REVEAL WRAPPER COMPONENT
 // ============================================================================
-function RevealBlock({ children, delay = 0, className = '' }) {
+function RevealBlock({
+  children,
+  delay = 0,
+  className = ''
+}: {
+  children: React.ReactNode;
+  delay?: number;
+  className?: string;
+}) {
   const [ref, isVisible] = useScrollReveal();
 
   return (
@@ -349,7 +426,7 @@ function RevealBlock({ children, delay = 0, className = '' }) {
 // ============================================================================
 // REUSABLE COMPONENT: CEREMONY JOURNEY TIMELINE
 // ============================================================================
-function CeremonyTimelineSection({ className = '' }) {
+function CeremonyTimelineSection({ className = '' }: { className?: string }) {
   return (
     <section className={className}>
       <RevealBlock>
@@ -410,160 +487,15 @@ function CeremonyTimelineSection({ className = '' }) {
 }
 
 // ============================================================================
-// COMPONENT: PHOTO UPLOAD BOX (Strictly Min 1, Max 1 Image)
-// ============================================================================
-function PhotoUploadBox({
-  id,
-  label,
-  sublabel,
-  photoData,
-  onFileSelect,
-  error
-}) {
-  const inputRef = useRef(null);
-  const [isDragging, setIsDragging] = useState(false);
-
-  const handleFileChange = (file) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      onFileSelect(null, 'Please select a valid image file (JPG, PNG, WEBP).');
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      onFileSelect(null, 'Image size must be under 10MB.');
-      return;
-    }
-
-    const previewUrl = URL.createObjectURL(file);
-    onFileSelect(
-      {
-        file,
-        previewUrl,
-        name: file.name,
-        sizeKB: Math.round(file.size / 1024)
-      },
-      null
-    );
-  };
-
-  const onInputChange = (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (file) {
-      handleFileChange(file);
-    }
-    e.target.value = '';
-  };
-
-  const onDrop = (e) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const file = e.dataTransfer.files && e.dataTransfer.files[0];
-    if (file) {
-      handleFileChange(file);
-    }
-  };
-
-  return (
-    <div className="flex flex-col">
-      <label
-        htmlFor={id}
-        className="block text-sm font-medium text-[#F8FAFC] mb-1.5"
-      >
-        {label} <span className="text-[#D4AF37]">*</span>
-      </label>
-      <p className="text-xs text-slate-400 mb-2.5">{sublabel}</p>
-
-      <input
-        ref={inputRef}
-        id={id}
-        type="file"
-        accept="image/*"
-        multiple={false}
-        onChange={onInputChange}
-        className="hidden"
-      />
-
-      {!photoData ? (
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => inputRef.current?.click()}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              inputRef.current?.click();
-            }
-          }}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={onDrop}
-          className={`group relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center cursor-pointer transition-all duration-300 ${
-            error
-              ? 'border-rose-500/80 bg-rose-950/20 hover:bg-rose-950/30'
-              : isDragging
-              ? 'border-[#D4AF37] bg-[#D4AF37]/15'
-              : 'border-[#D4AF37]/35 bg-[#0B132B]/60 hover:border-[#D4AF37] hover:bg-[#131F42]/80'
-          }`}
-        >
-          <div className="w-12 h-12 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-            <Upload className="w-5 h-5 text-[#D4AF37]" />
-          </div>
-          <span className="text-sm font-medium text-[#F8FAFC]">
-            Tap to upload 1 photo
-          </span>
-          <span className="text-xs text-slate-400 mt-1">
-            JPG, PNG or WEBP • Max 1 image
-          </span>
-        </div>
-      ) : (
-        <div className="relative rounded-xl border border-[#D4AF37]/50 bg-[#0B132B]/80 p-3 flex items-center gap-4 shadow-lg">
-          <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-[#D4AF37]/30 shrink-0 bg-slate-900">
-            <img
-              src={photoData.previewUrl}
-              alt={label}
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-400 mb-1">
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-              <span>Photo selected (1/1)</span>
-            </div>
-            <p className="text-sm text-[#F8FAFC] truncate font-medium">
-              {photoData.name}
-            </p>
-            <p className="text-xs text-slate-400 mt-0.5">
-              {photoData.sizeKB} KB
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/40 hover:bg-[#D4AF37] hover:text-[#0B132B] transition-colors cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Replace
-          </button>
-        </div>
-      )}
-
-      {error && (
-        <p className="mt-1.5 text-xs text-rose-400 flex items-center gap-1">
-          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>{error}</span>
-        </p>
-      )}
-    </div>
-  );
-}
-
-// ============================================================================
 // COMPONENT: SOUVENIR "UNLOCK YOUR MEMORIES" PASS CARD (WITH LIVE RSVP SWITCHER)
 // ============================================================================
-function UnlockMemoriesPassCard({ student, onUpdateAttendance }) {
+function UnlockMemoriesPassCard({
+  student,
+  onUpdateAttendance
+}: {
+  student: any;
+  onUpdateAttendance?: (id: string, whatsapp: string, newAtt: string) => void;
+}) {
   const [selectedAttendance, setSelectedAttendance] = useState(
     student.attendance || "Yes, I'm Coming"
   );
@@ -574,7 +506,7 @@ function UnlockMemoriesPassCard({ student, onUpdateAttendance }) {
     setSelectedAttendance(student.attendance || "Yes, I'm Coming");
   }, [student.attendance]);
 
-  const handleRsvpChange = async (newAttendance) => {
+  const handleRsvpChange = async (newAttendance: string) => {
     if (newAttendance === selectedAttendance || isUpdatingRsvp) return;
 
     const previousAttendance = selectedAttendance;
@@ -650,13 +582,23 @@ function UnlockMemoriesPassCard({ student, onUpdateAttendance }) {
           </span>
         </div>
 
-        <div className="sm:col-span-2">
+        <div>
           <span className="text-[11px] uppercase tracking-wider text-slate-400 block">
             Your Playlist Song
           </span>
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#F8FAFC] mt-0.5">
             <Music className="w-4 h-4 text-[#D4AF37] shrink-0" />
             <span>{student.favSong}</span>
+          </span>
+        </div>
+
+        <div>
+          <span className="text-[11px] uppercase tracking-wider text-slate-400 block">
+            Stage Participation
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#F5E1A4] mt-0.5">
+            <Mic className="w-4 h-4 text-[#D4AF37] shrink-0" />
+            <span>{formatStageSummary(student)}</span>
           </span>
         </div>
       </div>
@@ -711,9 +653,8 @@ function UnlockMemoriesPassCard({ student, onUpdateAttendance }) {
           <strong className="text-[#FFFDF7]">
             No stress — bringing this pass is not necessary!
           </strong>{' '}
-          We are welcoming with you,regardless,
-          so you don’t need to print or carry this to the ceremony. Download it
-          just as a fun digital keepsake!
+          We are welcoming you regardless, so you don’t need to print or carry
+          this to the ceremony. Download it just as a fun digital keepsake!
         </p>
       </div>
 
@@ -743,6 +684,10 @@ function FixedBottomAnnouncementBar({
   isHidden,
   onNavigateToForm,
   onNavigateToStatus
+}: {
+  isHidden: boolean;
+  onNavigateToForm: () => void;
+  onNavigateToStatus: () => void;
 }) {
   return (
     <div
@@ -797,8 +742,8 @@ function FixedBottomAnnouncementBar({
 // ============================================================================
 // PAGE 1: HOME / TRIBUTE LANDING PAGE ('/')
 // ============================================================================
-function HomePage({ onNavigate }) {
-  const joinSectionRef = useRef(null);
+function HomePage({ onNavigate }: { onNavigate: (path: string) => void }) {
+  const joinSectionRef = useRef<HTMLElement | null>(null);
   const [hideBottomBar, setHideBottomBar] = useState(false);
 
   useEffect(() => {
@@ -834,9 +779,9 @@ function HomePage({ onNavigate }) {
     },
     {
       icon: Music,
-      title: 'Your Song on the Playlist',
+      title: 'Your Song & Stage Spotlight',
       description:
-        'Add your favorite track when you confirm your spot so the auditorium echoes with the songs that defined your school days.'
+        'Add your favorite track to the ceremony playlist or sign up to sing or deliver a farewell speech on stage.'
     }
   ];
 
@@ -1005,7 +950,7 @@ function HomePage({ onNavigate }) {
             />
 
             <span className="inline-block text-xs font-bold uppercase tracking-[0.2em] text-[#D4AF37] mb-3">
-              RSVP &amp;
+              RSVP &amp; STAGE SPOTLIGHT
             </span>
 
             <h2 className="font-serif-display text-3xl sm:text-4xl md:text-5xl font-bold text-[#F8FAFC] mb-4">
@@ -1013,11 +958,12 @@ function HomePage({ onNavigate }) {
             </h2>
 
             <p className="max-w-xl mx-auto text-sm sm:text-base md:text-lg text-slate-300 leading-relaxed mb-8">
-              Feature your song on the ceremony playlist and submit your{' '}
+              Feature your favorite song on the ceremony playlist and sign up
+              if you’d like to{' '}
               <span className="text-[#F5E1A4] font-medium">
-                2 memorable photos
+                sing or deliver a speech
               </span>{' '}
-              for photos.
+              on stage!
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-4">
@@ -1078,9 +1024,16 @@ function ConfirmationFormPage({
   onNavigate,
   submissions,
   onAddSubmission,
-  onSyncSubmissions,
+  onSyncAll,
   onAutoLoginToStatus,
   onUpdateAttendance
+}: {
+  onNavigate: (path: string) => void;
+  submissions: any[];
+  onAddSubmission: (rec: any) => void;
+  onSyncAll: (bundle: { submissions: any[]; organizers: any[] }) => void;
+  onAutoLoginToStatus: (student: any) => void;
+  onUpdateAttendance: (id: string, whatsapp: string, newAtt: string) => void;
 }) {
   const [formData, setFormData] = useState({
     fullName: '',
@@ -1089,25 +1042,70 @@ function ConfirmationFormPage({
     whatsapp: '',
     attendance: '',
     favTeacher: '',
-    favSong: ''
+    favSong: '',
+    singingParticipation: false,
+    songName: '',
+    speechParticipation: false,
+    speechTopic: '',
+    justEnjoying: false
   });
 
-  const [schoolMemoryPhoto, setSchoolMemoryPhoto] = useState(null);
-  const [soloPhoto, setSoloPhoto] = useState(null);
-
-  const [errors, setErrors] = useState({});
+  const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatusText, setSubmitStatusText] = useState('');
-  const [submittedRecord, setSubmittedRecord] = useState(null);
+  const [submittedRecord, setSubmittedRecord] = useState<any>(null);
 
-  const handleFieldChange = (field, value) => {
+  const handleFieldChange = (field: string, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: null }));
     }
   };
 
-  const handleWhatsAppChange = (raw) => {
+  const handleToggleSinging = () => {
+    setFormData((prev) => {
+      const nextSinging = !prev.singingParticipation;
+      return {
+        ...prev,
+        singingParticipation: nextSinging,
+        songName: nextSinging ? prev.songName : '',
+        justEnjoying: nextSinging ? false : prev.justEnjoying
+      };
+    });
+    setErrors((prev) => ({ ...prev, stage: null, songName: null }));
+  };
+
+  const handleToggleSpeech = () => {
+    setFormData((prev) => {
+      const nextSpeech = !prev.speechParticipation;
+      return {
+        ...prev,
+        speechParticipation: nextSpeech,
+        speechTopic: nextSpeech ? prev.speechTopic : '',
+        justEnjoying: nextSpeech ? false : prev.justEnjoying
+      };
+    });
+    setErrors((prev) => ({ ...prev, stage: null, speechTopic: null }));
+  };
+
+  const handleSelectJustEnjoying = () => {
+    setFormData((prev) => ({
+      ...prev,
+      singingParticipation: false,
+      songName: '',
+      speechParticipation: false,
+      speechTopic: '',
+      justEnjoying: !prev.justEnjoying
+    }));
+    setErrors((prev) => ({
+      ...prev,
+      stage: null,
+      songName: null,
+      speechTopic: null
+    }));
+  };
+
+  const handleWhatsAppChange = (raw: string) => {
     let digits = raw.replace(/\D/g, '');
     if (digits.length === 12 && digits.startsWith('91')) {
       digits = digits.slice(2);
@@ -1117,7 +1115,7 @@ function ConfirmationFormPage({
   };
 
   const validateForm = () => {
-    const newErrors = {};
+    const newErrors: Record<string, string> = {};
 
     if (!formData.fullName.trim()) {
       newErrors.fullName = 'Please enter your full name.';
@@ -1150,20 +1148,28 @@ function ConfirmationFormPage({
         'Please enter a song name & artist for the ceremony playlist.';
     }
 
-    if (!schoolMemoryPhoto) {
-      newErrors.schoolMemoryPhoto =
-        'School Memory Photo is required (1 image).';
+    if (
+      !formData.singingParticipation &&
+      !formData.speechParticipation &&
+      !formData.justEnjoying
+    ) {
+      newErrors.stage =
+        'Please pick Singing, Speech, or "No, Just Enjoying the Show".';
     }
 
-    if (!soloPhoto) {
-      newErrors.soloPhoto = 'Personal / Solo Photo is required (1 image).';
+    if (formData.singingParticipation && !formData.songName.trim()) {
+      newErrors.songName = 'Please enter the song you want to sing on stage.';
+    }
+
+    if (formData.speechParticipation && !formData.speechTopic.trim()) {
+      newErrors.speechTopic = 'Please enter your speech topic or theme.';
     }
 
     setErrors(newErrors);
     return newErrors;
   };
 
-  const handleFormSubmit = async (e) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const validationErrors = validateForm();
@@ -1182,9 +1188,10 @@ function ConfirmationFormPage({
       setSubmitStatusText('Checking existing registrations...');
       let latestList = submissions;
       try {
-        latestList = await fetchLiveSubmissionsFromSheet();
-        if (onSyncSubmissions) {
-          onSyncSubmissions(latestList);
+        const bundle = await fetchLiveSheetBundle();
+        latestList = bundle.submissions;
+        if (onSyncAll) {
+          onSyncAll(bundle);
         }
       } catch {
         // Fallback to local cache if network check momentarily fails
@@ -1201,12 +1208,6 @@ function ConfirmationFormPage({
         return;
       }
 
-      setSubmitStatusText('Uploading your 2 photos...');
-      const [schoolPhotoUrl, soloPhotoUrl] = await Promise.all([
-        uploadImageToImgBB(schoolMemoryPhoto.file),
-        uploadImageToImgBB(soloPhoto.file)
-      ]);
-
       setSubmitStatusText('Confirming your spot...');
       const cleanRecord = {
         id: `DAV-${Date.now()}`,
@@ -1217,8 +1218,14 @@ function ConfirmationFormPage({
         attendance: formData.attendance,
         favTeacher: formData.favTeacher.trim(),
         favSong: formData.favSong.trim(),
-        schoolPhotoUrl,
-        soloPhotoUrl,
+        singingParticipation: formData.singingParticipation ? 'Yes' : 'No',
+        songName: formData.singingParticipation
+          ? formData.songName.trim()
+          : '-------',
+        speechParticipation: formData.speechParticipation ? 'Yes' : 'No',
+        speechTopic: formData.speechParticipation
+          ? formData.speechTopic.trim()
+          : '-------',
         passNumber: '',
         status: 'Confirmed'
       };
@@ -1229,16 +1236,12 @@ function ConfirmationFormPage({
         onAddSubmission(cleanRecord);
       }
 
-      setSubmittedRecord({
-        ...cleanRecord,
-        schoolMemoryPhoto,
-        soloPhoto
-      });
+      setSubmittedRecord(cleanRecord);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
       setErrors({
         submit:
-          'Photo upload or submission failed. Please check your internet connection and try again.'
+          'Submission failed. Please check your internet connection and try again.'
       });
     } finally {
       setIsSubmitting(false);
@@ -1302,8 +1305,8 @@ function ConfirmationFormPage({
               </h1>
 
               <p className="text-sm sm:text-base text-slate-300 max-w-lg mx-auto">
-                Your photos and playlist pick are locked in for our
-                &amp; Blessing Ceremony!
+                Your spot, playlist pick, and stage preferences are locked in for
+                our Farewell &amp; Blessing Ceremony!
               </p>
             </div>
 
@@ -1311,7 +1314,7 @@ function ConfirmationFormPage({
             <UnlockMemoriesPassCard
               student={submittedRecord}
               onUpdateAttendance={(id, whatsapp, newAtt) => {
-                setSubmittedRecord((prev) =>
+                setSubmittedRecord((prev: any) =>
                   prev ? { ...prev, attendance: newAtt } : prev
                 );
                 if (onUpdateAttendance) {
@@ -1345,8 +1348,7 @@ function ConfirmationFormPage({
               <p className="text-xs sm:text-sm text-slate-300">
                 Please fill in all fields marked with{' '}
                 <span className="text-[#D4AF37] font-bold">*</span> so we can
-                feature
-                your song.
+                feature your song and stage participation.
               </p>
             </div>
 
@@ -1632,56 +1634,216 @@ function ConfirmationFormPage({
                 )}
               </div>
 
-              {/* 7. 2 Compulsory Photos */}
-              <div className="pt-2 border-t border-[#D4AF37]/20 space-y-5">
+              {/* 7. Stage Participation (Multi-select Singing/Speech, Exclusive "Just Enjoying") */}
+              <div
+                id="field-stage"
+                className="pt-2 border-t border-[#D4AF37]/20 space-y-4"
+              >
                 <div>
-                  <h2 className="text-base font-semibold text-[#F8FAFC] flex items-center gap-2">
-                    <ImageIcon className="w-4 h-4 text-[#D4AF37]" />
-                    <span>
-                      2 Compulsory Photos{' '}
-                      <span className="text-[#D4AF37]">*</span>
-                    </span>
-                  </h2>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Upload strictly 1 image in each box below.
+                  <span className="block text-sm font-medium text-[#F8FAFC]">
+                    Stage Participation{' '}
+                    <span className="text-[#D4AF37]">*</span>
+                  </span>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Want to perform on stage? You can pick both Singing and
+                    Speech, or choose &ldquo;No, Just Enjoying the Show&rdquo;.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div id="field-schoolMemoryPhoto">
-                    <PhotoUploadBox
-                      id="school-memory-upload"
-                      label="Upload Box 1: School Memory Photo"
-                      sublabel="A candid photo with friends, teachers, or on campus."
-                      photoData={schoolMemoryPhoto}
-                      error={errors.schoolMemoryPhoto}
-                      onFileSelect={(data, err) => {
-                        setSchoolMemoryPhoto(data);
-                        setErrors((prev) => ({
-                          ...prev,
-                          schoolMemoryPhoto: err
-                        }));
-                      }}
-                    />
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {/* Option A: Singing */}
+                  <button
+                    type="button"
+                    onClick={handleToggleSinging}
+                    className={`flex flex-col p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      formData.singingParticipation
+                        ? 'bg-[#D4AF37]/15 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.2)]'
+                        : 'bg-[#0B132B]/75 border-[#D4AF37]/25 hover:border-[#D4AF37]/55'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <Music
+                        className={`w-4 h-4 ${
+                          formData.singingParticipation
+                            ? 'text-[#D4AF37]'
+                            : 'text-slate-400'
+                        }`}
+                      />
+                      <span
+                        className={`w-4 h-4 rounded border flex items-center justify-center ${
+                          formData.singingParticipation
+                            ? 'border-[#D4AF37] bg-[#D4AF37] text-[#0B132B]'
+                            : 'border-slate-500'
+                        }`}
+                      >
+                        {formData.singingParticipation && (
+                          <CheckCircle2 className="w-3 h-3" />
+                        )}
+                      </span>
+                    </div>
+                    <span className="text-xs sm:text-sm font-bold text-[#F8FAFC]">
+                      Singing
+                    </span>
+                    <span className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                      Perform a song on stage
+                    </span>
+                  </button>
 
-                  <div id="field-soloPhoto">
-                    <PhotoUploadBox
-                      id="solo-photo-upload"
-                      label="Upload Box 2: Personal / Solo Photo"
-                      sublabel="A clear solo portrait for your individual spotlight."
-                      photoData={soloPhoto}
-                      error={errors.soloPhoto}
-                      onFileSelect={(data, err) => {
-                        setSoloPhoto(data);
-                        setErrors((prev) => ({
-                          ...prev,
-                          soloPhoto: err
-                        }));
-                      }}
-                    />
-                  </div>
+                  {/* Option B: Speech */}
+                  <button
+                    type="button"
+                    onClick={handleToggleSpeech}
+                    className={`flex flex-col p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      formData.speechParticipation
+                        ? 'bg-[#D4AF37]/15 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.2)]'
+                        : 'bg-[#0B132B]/75 border-[#D4AF37]/25 hover:border-[#D4AF37]/55'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <Mic
+                        className={`w-4 h-4 ${
+                          formData.speechParticipation
+                            ? 'text-[#D4AF37]'
+                            : 'text-slate-400'
+                        }`}
+                      />
+                      <span
+                        className={`w-4 h-4 rounded border flex items-center justify-center ${
+                          formData.speechParticipation
+                            ? 'border-[#D4AF37] bg-[#D4AF37] text-[#0B132B]'
+                            : 'border-slate-500'
+                        }`}
+                      >
+                        {formData.speechParticipation && (
+                          <CheckCircle2 className="w-3 h-3" />
+                        )}
+                      </span>
+                    </div>
+                    <span className="text-xs sm:text-sm font-bold text-[#F8FAFC]">
+                      Speech
+                    </span>
+                    <span className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                      Share memories on the mic
+                    </span>
+                  </button>
+
+                  {/* Option C: No, Just Enjoying the Show */}
+                  <button
+                    type="button"
+                    onClick={handleSelectJustEnjoying}
+                    className={`flex flex-col p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      formData.justEnjoying
+                        ? 'bg-[#D4AF37]/15 border-[#D4AF37] shadow-[0_0_20px_rgba(212,175,55,0.2)]'
+                        : 'bg-[#0B132B]/75 border-[#D4AF37]/25 hover:border-[#D4AF37]/55'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <PartyPopper
+                        className={`w-4 h-4 ${
+                          formData.justEnjoying
+                            ? 'text-[#D4AF37]'
+                            : 'text-slate-400'
+                        }`}
+                      />
+                      <span
+                        className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                          formData.justEnjoying
+                            ? 'border-[#D4AF37]'
+                            : 'border-slate-500'
+                        }`}
+                      >
+                        {formData.justEnjoying && (
+                          <span className="w-2 h-2 rounded-full bg-[#D4AF37]" />
+                        )}
+                      </span>
+                    </div>
+                    <span className="text-xs sm:text-sm font-bold text-[#F8FAFC]">
+                      No, Just Enjoying
+                    </span>
+                    <span className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                      Cheering from the audience
+                    </span>
+                  </button>
                 </div>
+
+                {errors.stage && (
+                  <p className="text-xs text-rose-400 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{errors.stage}</span>
+                  </p>
+                )}
+
+                {/* Conditional Input: Song Name */}
+                {formData.singingParticipation && (
+                  <div
+                    id="field-songName"
+                    className="rounded-2xl bg-[#0B132B]/80 border border-[#D4AF37]/35 p-4 animate-fade-in"
+                  >
+                    <label
+                      htmlFor="songName"
+                      className="block text-xs sm:text-sm font-semibold text-[#F5E1A4] mb-1.5"
+                    >
+                      Name of the Song You’ll Sing{' '}
+                      <span className="text-[#D4AF37]">*</span>
+                    </label>
+                    <input
+                      id="songName"
+                      type="text"
+                      value={formData.songName}
+                      onChange={(e) =>
+                        handleFieldChange('songName', e.target.value)
+                      }
+                      placeholder="e.g., Tera Yaar Hoon Main — Arijit Singh"
+                      className={`w-full px-4 py-2.5 rounded-xl bg-[#101A3B] text-[#F8FAFC] placeholder-slate-500 text-sm border transition-colors focus:outline-none ${
+                        errors.songName
+                          ? 'border-rose-500 focus:border-rose-400'
+                          : 'border-[#D4AF37]/35 focus:border-[#D4AF37]'
+                      }`}
+                    />
+                    {errors.songName && (
+                      <p className="mt-1.5 text-xs text-rose-400 flex items-center gap-1">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{errors.songName}</span>
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Conditional Input: Speech Topic */}
+                {formData.speechParticipation && (
+                  <div
+                    id="field-speechTopic"
+                    className="rounded-2xl bg-[#0B132B]/80 border border-[#D4AF37]/35 p-4 animate-fade-in"
+                  >
+                    <label
+                      htmlFor="speechTopic"
+                      className="block text-xs sm:text-sm font-semibold text-[#F5E1A4] mb-1.5"
+                    >
+                      Your Speech Topic / Theme{' '}
+                      <span className="text-[#D4AF37]">*</span>
+                    </label>
+                    <input
+                      id="speechTopic"
+                      type="text"
+                      value={formData.speechTopic}
+                      onChange={(e) =>
+                        handleFieldChange('speechTopic', e.target.value)
+                      }
+                      placeholder="e.g., 14 Years at DAV Khagaul & Gratitude to Teachers"
+                      className={`w-full px-4 py-2.5 rounded-xl bg-[#101A3B] text-[#F8FAFC] placeholder-slate-500 text-sm border transition-colors focus:outline-none ${
+                        errors.speechTopic
+                          ? 'border-rose-500 focus:border-rose-400'
+                          : 'border-[#D4AF37]/35 focus:border-[#D4AF37]'
+                      }`}
+                    />
+                    {errors.speechTopic && (
+                      <p className="mt-1.5 text-xs text-rose-400 flex items-center gap-1">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{errors.speechTopic}</span>
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               {errors.submit && (
@@ -1727,17 +1889,24 @@ function ConfirmationFormPage({
 function StudentStatusPage({
   onNavigate,
   submissions,
-  onSyncSubmissions,
+  onSyncAll,
   preloadedStudent,
   onClearPreloaded,
   onUpdateAttendance
+}: {
+  onNavigate: (path: string) => void;
+  submissions: any[];
+  onSyncAll: (bundle: { submissions: any[]; organizers: any[] }) => void;
+  preloadedStudent: any;
+  onClearPreloaded: () => void;
+  onUpdateAttendance: (id: string, whatsapp: string, newAtt: string) => void;
 }) {
   const [whatsappInput, setWhatsappInput] = useState(
     preloadedStudent ? normalizePhone10(preloadedStudent.whatsapp) : ''
   );
   const [formError, setFormError] = useState('');
   const [isChecking, setIsChecking] = useState(false);
-  const [lookupResult, setLookupResult] = useState(
+  const [lookupResult, setLookupResult] = useState<any>(
     preloadedStudent
       ? { type: 'confirmed', record: preloadedStudent, autoRedirected: true }
       : null
@@ -1754,7 +1923,7 @@ function StudentStatusPage({
     }
   }, [preloadedStudent]);
 
-  const handleWhatsAppInput = (raw) => {
+  const handleWhatsAppInput = (raw: string) => {
     let digits = raw.replace(/\D/g, '');
     if (digits.length === 12 && digits.startsWith('91')) {
       digits = digits.slice(2);
@@ -1763,7 +1932,7 @@ function StudentStatusPage({
     if (formError) setFormError('');
   };
 
-  const handleStudentStatusLookup = async (e) => {
+  const handleStudentStatusLookup = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
     if (onClearPreloaded) onClearPreloaded();
@@ -1778,9 +1947,10 @@ function StudentStatusPage({
     try {
       let latestList = submissions;
       try {
-        latestList = await fetchLiveSubmissionsFromSheet();
-        if (onSyncSubmissions) {
-          onSyncSubmissions(latestList);
+        const bundle = await fetchLiveSheetBundle();
+        latestList = bundle.submissions;
+        if (onSyncAll) {
+          onSyncAll(bundle);
         }
       } catch {
         // Fallback to locally cached submissions if offline
@@ -1919,7 +2089,7 @@ function StudentStatusPage({
               <UnlockMemoriesPassCard
                 student={lookupResult.record}
                 onUpdateAttendance={(id, whatsapp, newAtt) => {
-                  setLookupResult((prev) =>
+                  setLookupResult((prev: any) =>
                     prev && prev.record
                       ? {
                           ...prev,
@@ -1972,84 +2142,295 @@ function StudentStatusPage({
 }
 
 // ============================================================================
-// PAGE 4: PASSWORD-PROTECTED ORGANIZER DASHBOARD ('/dashboard')
+// PAGE 4: MULTI-LEVEL PERMISSION ORGANIZER DASHBOARD ('/dashboard')
 // ============================================================================
 function OrganizerDashboardPage({
   onNavigate,
   submissions,
-  onSyncSubmissions
+  organizers,
+  onSyncAll
+}: {
+  onNavigate: (path: string) => void;
+  submissions: any[];
+  organizers: any[];
+  onSyncAll: (bundle: { submissions: any[]; organizers: any[] }) => void;
 }) {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [activeSession, setActiveSession] = useState<{
+    role: 'master' | 'custom';
+    organizerId: string;
+    name: string;
+    permissions: typeof FULL_ADMIN_PERMISSIONS;
+  } | null>(null);
+
   const [passcodeInput, setPasscodeInput] = useState('');
   const [authError, setAuthError] = useState('');
+  const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [isLoadingRows, setIsLoadingRows] = useState(false);
 
+  // Single-active filter state: { group: 'all' | 'stream' | 'attendance' | 'stage', value: string }
+  const [activeFilter, setActiveFilter] = useState<{
+    group: 'all' | 'stream' | 'attendance' | 'stage';
+    value: string;
+  }>({ group: 'all', value: 'All' });
+
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeStreamFilter, setActiveStreamFilter] = useState('All');
-  const [previewPhotoModal, setPreviewPhotoModal] = useState(null);
+
+  // Master Admin Organizer Manager State
+  const [showOrgManager, setShowOrgManager] = useState(false);
+  const [newOrgId, setNewOrgId] = useState('');
+  const [newOrgName, setNewOrgName] = useState('');
+  const [newOrgPerms, setNewOrgPerms] = useState({
+    ...DEFAULT_CUSTOM_PERMISSIONS
+  });
+  const [orgManagerMsg, setOrgManagerMsg] = useState('');
+  const [isSavingOrg, setIsSavingOrg] = useState(false);
 
   const loadFromGoogleSheet = async () => {
     setIsLoadingRows(true);
     try {
-      const liveRows = await fetchLiveSubmissionsFromSheet();
-      if (onSyncSubmissions) {
-        onSyncSubmissions(liveRows);
+      const bundle = await fetchLiveSheetBundle();
+      if (onSyncAll) {
+        onSyncAll(bundle);
       }
+      // Refresh custom organizer permissions if logged in as custom organizer
+      if (activeSession && activeSession.role === 'custom') {
+        const updatedSelf = bundle.organizers.find(
+          (o: any) => o.organizerId === activeSession.organizerId
+        );
+        if (!updatedSelf || !updatedSelf.active) {
+          setActiveSession(null);
+          setAuthError('Your Organizer ID has been deactivated.');
+        } else {
+          setActiveSession({
+            role: 'custom',
+            organizerId: updatedSelf.organizerId,
+            name: updatedSelf.name,
+            permissions: updatedSelf.permissions
+          });
+        }
+      }
+      return bundle;
     } catch {
-      // Keep cached rows if offline
+      return { submissions, organizers };
     } finally {
       setIsLoadingRows(false);
     }
   };
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (activeSession) {
       loadFromGoogleSheet();
     }
-  }, [isAuthenticated]);
+  }, [activeSession?.organizerId]);
 
-  const handleOrganizerLogin = (e) => {
+  const handleOrganizerLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (passcodeInput.trim() === ORGANIZER_PASSCODE) {
-      setIsAuthenticated(true);
+    const entered = passcodeInput.trim();
+    if (!entered) {
+      setAuthError('Please enter your Organizer ID.');
+      return;
+    }
+
+    if (entered === MASTER_ADMIN_ID) {
+      setActiveSession({
+        role: 'master',
+        organizerId: MASTER_ADMIN_ID,
+        name: 'Master Admin',
+        permissions: FULL_ADMIN_PERMISSIONS
+      });
       setAuthError('');
-    } else {
-      setAuthError('Incorrect Organizer ID. Please try again.');
+      return;
+    }
+
+    setIsAuthenticating(true);
+    setAuthError('');
+    try {
+      const bundle = await fetchLiveSheetBundle();
+      if (onSyncAll) onSyncAll(bundle);
+      const match = bundle.organizers.find(
+        (o: any) => o.organizerId === entered
+      );
+      if (!match) {
+        setAuthError('Invalid Organizer ID. Please check with the admin.');
+      } else if (!match.active) {
+        setAuthError('This Organizer ID is currently deactivated.');
+      } else {
+        setActiveSession({
+          role: 'custom',
+          organizerId: match.organizerId,
+          name: match.name || 'Organizer',
+          permissions: match.permissions
+        });
+      }
+    } catch {
+      const cachedMatch = organizers.find((o: any) => o.organizerId === entered);
+      if (cachedMatch && cachedMatch.active) {
+        setActiveSession({
+          role: 'custom',
+          organizerId: cachedMatch.organizerId,
+          name: cachedMatch.name || 'Organizer',
+          permissions: cachedMatch.permissions
+        });
+      } else {
+        setAuthError('Could not verify Organizer ID. Check connection.');
+      }
+    } finally {
+      setIsAuthenticating(false);
     }
   };
 
-  const totalSubmissions = submissions.length;
-  const comingYesCount = submissions.filter(
-    (s) => s.attendance === "Yes, I'm Coming"
-  ).length;
-  const cantSayCount = submissions.filter(
-    (s) => s.attendance === "Can't Say Yet"
-  ).length;
-  const notComingCount = submissions.filter(
-    (s) => s.attendance === "No, Can't Make It"
-  ).length;
-
-  const filteredRows = submissions.filter((student) => {
+  const handleSelectSingleFilter = (
+    group: 'all' | 'stream' | 'attendance' | 'stage',
+    value: string
+  ) => {
     if (
-      activeStreamFilter !== 'All' &&
-      student.stream !== activeStreamFilter
+      group === 'all' ||
+      (activeFilter.group === group && activeFilter.value === value)
     ) {
-      return false;
+      setActiveFilter({ group: 'all', value: 'All' });
+    } else {
+      setActiveFilter({ group, value });
+    }
+  };
+
+  const handleCreateOrUpdateOrganizer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanId = newOrgId.trim();
+    if (!cleanId || cleanId === MASTER_ADMIN_ID) {
+      setOrgManagerMsg('Enter a valid custom Organizer ID (not #2611A).');
+      return;
     }
 
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      student.fullName.toLowerCase().includes(q) ||
-      student.stream.toLowerCase().includes(q) ||
-      student.section.toLowerCase().includes(q) ||
-      String(student.whatsapp).includes(q) ||
-      String(student.favSong).toLowerCase().includes(q) ||
-      String(student.favTeacher).toLowerCase().includes(q)
-    );
-  });
+    setIsSavingOrg(true);
+    setOrgManagerMsg('');
+    try {
+      await upsertOrganizerInSheet({
+        organizerId: cleanId,
+        name: newOrgName.trim() || 'Committee Member',
+        active: true,
+        permissions: newOrgPerms
+      });
 
-  if (!isAuthenticated) {
+      const updatedOrgs = [
+        ...organizers.filter((o) => o.organizerId !== cleanId),
+        {
+          organizerId: cleanId,
+          name: newOrgName.trim() || 'Committee Member',
+          active: true,
+          permissions: { ...newOrgPerms }
+        }
+      ];
+      onSyncAll({ submissions, organizers: updatedOrgs });
+      setNewOrgId('');
+      setNewOrgName('');
+      setNewOrgPerms({ ...DEFAULT_CUSTOM_PERMISSIONS });
+      setOrgManagerMsg(`Saved Organizer ID "${cleanId}"!`);
+      setTimeout(() => setOrgManagerMsg(''), 3500);
+    } catch {
+      setOrgManagerMsg('Failed to save Organizer ID. Please retry.');
+    } finally {
+      setIsSavingOrg(false);
+    }
+  };
+
+  const handleToggleOrganizerActive = async (org: any) => {
+    const nextActive = !org.active;
+    const optimistic = organizers.map((o) =>
+      o.organizerId === org.organizerId ? { ...o, active: nextActive } : o
+    );
+    onSyncAll({ submissions, organizers: optimistic });
+
+    await upsertOrganizerInSheet({
+      organizerId: org.organizerId,
+      name: org.name,
+      active: nextActive,
+      permissions: org.permissions
+    });
+  };
+
+  const handleToggleOrganizerPermission = async (
+    org: any,
+    permKey: keyof typeof FULL_ADMIN_PERMISSIONS
+  ) => {
+    const updatedPerms = {
+      ...org.permissions,
+      [permKey]: !org.permissions[permKey]
+    };
+    const optimistic = organizers.map((o) =>
+      o.organizerId === org.organizerId
+        ? { ...o, permissions: updatedPerms }
+        : o
+    );
+    onSyncAll({ submissions, organizers: optimistic });
+
+    await upsertOrganizerInSheet({
+      organizerId: org.organizerId,
+      name: org.name,
+      active: org.active,
+      permissions: updatedPerms
+    });
+  };
+
+  const handleDeleteOrganizer = async (orgId: string) => {
+    const optimistic = organizers.filter((o) => o.organizerId !== orgId);
+    onSyncAll({ submissions, organizers: optimistic });
+    await deleteOrganizerInSheet(orgId);
+  };
+
+  const handleExportCsv = () => {
+    if (!activeSession?.permissions.exportCsv) return;
+    const p = activeSession.permissions;
+
+    const headers = ['Full Name', 'Stream', 'Section'];
+    if (p.viewPhones) headers.push('WhatsApp');
+    if (p.viewAttendance) headers.push('Attendance');
+    if (p.viewFavTeachers) headers.push('Fav Teacher');
+    if (p.viewFavSongs) headers.push('Fav Song');
+    if (p.viewStage) {
+      headers.push(
+        'Singing Participation',
+        'Song Name',
+        'Speech Participation',
+        'Speech Topic'
+      );
+    }
+
+    const escapeCsv = (val: any) =>
+      `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+    const rows = filteredRows.map((s) => {
+      const line = [s.fullName, s.stream, s.section];
+      if (p.viewPhones) line.push(`+91 ${normalizePhone10(s.whatsapp)}`);
+      if (p.viewAttendance) line.push(s.attendance);
+      if (p.viewFavTeachers) line.push(s.favTeacher);
+      if (p.viewFavSongs) line.push(s.favSong);
+      if (p.viewStage) {
+        line.push(
+          s.singingParticipation || 'No',
+          s.songName || '-------',
+          s.speechParticipation || 'No',
+          s.speechTopic || '-------'
+        );
+      }
+      return line.map(escapeCsv).join(',');
+    });
+
+    const csvContent = [headers.map(escapeCsv).join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `DAV_Khagaul_RSVP_Export_${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // ==========================================================================
+  // LOGIN GATE
+  // ==========================================================================
+  if (!activeSession) {
     return (
       <div className="min-h-screen bg-[#0B132B] text-[#F8FAFC] relative overflow-x-hidden py-8 px-4 sm:px-6 flex flex-col justify-between">
         <div
@@ -2084,8 +2465,8 @@ function OrganizerDashboardPage({
                 Organizer Dashboard
               </h1>
               <p className="text-xs sm:text-sm text-slate-300 mt-1.5">
-                Enter the Organizer ID to view all Class 12 submissions and,
-                playlist picks.
+                Enter your Organizer ID to view Class 12 RSVP submissions and
+                ceremony details.
               </p>
             </div>
 
@@ -2121,10 +2502,20 @@ function OrganizerDashboardPage({
 
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm sm:text-base font-bold text-[#0B132B] bg-gradient-to-r from-[#D4AF37] via-[#F3D06B] to-[#D4AF37] hover:brightness-110 transition-all shadow-[0_8px_25px_rgba(212,175,55,0.4)] cursor-pointer"
+                disabled={isAuthenticating}
+                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm sm:text-base font-bold text-[#0B132B] bg-gradient-to-r from-[#D4AF37] via-[#F3D06B] to-[#D4AF37] hover:brightness-110 disabled:opacity-60 transition-all shadow-[0_8px_25px_rgba(212,175,55,0.4)] cursor-pointer"
               >
-                <KeyRound className="w-4 h-4" />
-                <span>Unlock Dashboard</span>
+                {isAuthenticating ? (
+                  <>
+                    <Clock className="w-4 h-4 animate-spin" />
+                    <span>Verifying ID...</span>
+                  </>
+                ) : (
+                  <>
+                    <KeyRound className="w-4 h-4" />
+                    <span>Unlock Dashboard</span>
+                  </>
+                )}
               </button>
             </form>
           </div>
@@ -2133,39 +2524,81 @@ function OrganizerDashboardPage({
     );
   }
 
+  // ==========================================================================
+  // AUTHENTICATED DASHBOARD COMPUTATIONS
+  // ==========================================================================
+  const perms = activeSession.permissions;
+  const isMaster = activeSession.role === 'master';
+
+  const totalSubmissions = submissions.length;
+  const comingYesCount = submissions.filter(
+    (s) => s.attendance === "Yes, I'm Coming"
+  ).length;
+  const cantSayCount = submissions.filter(
+    (s) => s.attendance === "Can't Say Yet"
+  ).length;
+  const notComingCount = submissions.filter(
+    (s) => s.attendance === "No, Can't Make It"
+  ).length;
+  const singingCount = submissions.filter((s) =>
+    isYes(s.singingParticipation)
+  ).length;
+  const speechCount = submissions.filter((s) =>
+    isYes(s.speechParticipation)
+  ).length;
+
+  const filteredRows = submissions.filter((student) => {
+    // 1. Single-active filter check
+    if (activeFilter.group === 'stream') {
+      if (student.stream !== activeFilter.value) return false;
+    } else if (activeFilter.group === 'attendance' && perms.viewAttendance) {
+      if (student.attendance !== activeFilter.value) return false;
+    } else if (activeFilter.group === 'stage' && perms.viewStage) {
+      if (
+        activeFilter.value === 'Singing' &&
+        !isYes(student.singingParticipation)
+      ) {
+        return false;
+      }
+      if (
+        activeFilter.value === 'Speech' &&
+        !isYes(student.speechParticipation)
+      ) {
+        return false;
+      }
+      if (
+        activeFilter.value === 'Just Enjoying' &&
+        (isYes(student.singingParticipation) ||
+          isYes(student.speechParticipation))
+      ) {
+        return false;
+      }
+    }
+
+    // 2. Permission-safe text search
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+
+    const searchableParts = [student.fullName, student.stream, student.section];
+    if (perms.viewPhones) searchableParts.push(String(student.whatsapp));
+    if (perms.viewFavSongs) searchableParts.push(String(student.favSong));
+    if (perms.viewFavTeachers) searchableParts.push(String(student.favTeacher));
+    if (perms.viewStage) {
+      searchableParts.push(
+        String(student.songName),
+        String(student.speechTopic)
+      );
+    }
+
+    return searchableParts.some((val) =>
+      String(val || '')
+        .toLowerCase()
+        .includes(q)
+    );
+  });
+
   return (
     <div className="min-h-screen bg-[#0B132B] text-[#F8FAFC] relative overflow-x-hidden pb-16">
-      {previewPhotoModal && (
-        <div
-          onClick={() => setPreviewPhotoModal(null)}
-          style={{ position: 'fixed', inset: 0, zIndex: 70 }}
-          className="bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-lg w-full rounded-3xl bg-[#101A3B] border border-[#D4AF37]/50 p-4 sm:p-5 shadow-2xl"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-bold text-[#F5E1A4]">
-                {previewPhotoModal.title}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPreviewPhotoModal(null)}
-                className="text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-            <img
-              src={previewPhotoModal.url}
-              alt={previewPhotoModal.title}
-              className="w-full max-h-[70vh] object-contain rounded-2xl bg-[#0B132B]"
-            />
-          </div>
-        </div>
-      )}
-
       <header className="sticky top-0 z-40 bg-[#0B132B]/85 backdrop-blur-md border-b border-[#D4AF37]/25">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -2174,12 +2607,43 @@ function OrganizerDashboardPage({
             </div>
             <div className="truncate">
               <span className="font-serif-display text-sm sm:text-base font-bold text-[#F8FAFC] block truncate">
-                Class 11 &amp; RSVP Dashboard
+                Class 11 RSVP Dashboard
+              </span>
+              <span className="text-[11px] text-[#D4AF37] block truncate">
+                Signed in as {activeSession.name} (
+                {isMaster ? 'Master Admin' : activeSession.organizerId})
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {isMaster && (
+              <button
+                type="button"
+                onClick={() => setShowOrgManager((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                  showOrgManager
+                    ? 'bg-[#D4AF37] text-[#0B132B] border-[#D4AF37]'
+                    : 'text-[#F5E1A4] bg-white/[0.05] hover:bg-[#D4AF37]/15 border-[#D4AF37]/35'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Manage Organizers</span>
+                <span className="sm:hidden">IDs</span>
+              </button>
+            )}
+
+            {perms.exportCsv && (
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Export CSV</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={loadFromGoogleSheet}
@@ -2191,7 +2655,9 @@ function OrganizerDashboardPage({
                   isLoadingRows ? 'animate-spin' : ''
                 }`}
               />
-              <span>{isLoadingRows ? 'Syncing...' : 'Refresh'}</span>
+              <span className="hidden sm:inline">
+                {isLoadingRows ? 'Syncing...' : 'Refresh'}
+              </span>
             </button>
 
             <button
@@ -2200,14 +2666,15 @@ function OrganizerDashboardPage({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#F5E1A4] bg-white/[0.05] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/30 transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-[#D4AF37]" />
-              <span>Public Invite</span>
+              <span className="hidden md:inline">Public Invite</span>
             </button>
 
             <button
               type="button"
               onClick={() => {
-                setIsAuthenticated(false);
+                setActiveSession(null);
                 setPasscodeInput('');
+                setShowOrgManager(false);
               }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 transition-colors cursor-pointer"
             >
@@ -2218,75 +2685,418 @@ function OrganizerDashboardPage({
         </div>
       </header>
 
-      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-8">
-        {/* Top Summary Stats Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-[#D4AF37]/30 p-5">
+      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-8 space-y-8">
+        {/* MASTER ADMIN ORGANIZER ACCESS MANAGER PANEL */}
+        {isMaster && showOrgManager && (
+          <section className="rounded-3xl bg-[#101A3B]/95 backdrop-blur-xl border-2 border-[#D4AF37]/55 p-6 sm:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.65)] animate-fade-in">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b border-[#D4AF37]/25">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-widest text-[#D4AF37]">
+                  Master Admin (#2611A) Control
+                </span>
+                <h2 className="font-serif-display text-xl sm:text-2xl font-bold text-[#F8FAFC]">
+                  Organizer IDs &amp; Section Permissions
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowOrgManager(false)}
+                className="text-xs px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer"
+              >
+                Close Panel
+              </button>
+            </div>
+
+            {/* Create New Organizer Form */}
+            <form
+              onSubmit={handleCreateOrUpdateOrganizer}
+              className="rounded-2xl bg-[#0B132B]/85 border border-[#D4AF37]/30 p-5 mb-6 space-y-4"
+            >
+              <h3 className="text-sm font-bold text-[#F5E1A4]">
+                Create New Organizer Access ID
+              </h3>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">
+                    Custom Organizer ID *
+                  </label>
+                  <input
+                    type="text"
+                    value={newOrgId}
+                    onChange={(e) => setNewOrgId(e.target.value)}
+                    placeholder="e.g., STAGE26 or MUSIC11"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#101A3B] text-[#F8FAFC] placeholder-slate-500 text-sm border border-[#D4AF37]/30 focus:border-[#D4AF37] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">
+                    Committee Member / Team Label
+                  </label>
+                  <input
+                    type="text"
+                    value={newOrgName}
+                    onChange={(e) => setNewOrgName(e.target.value)}
+                    placeholder="e.g., Stage Team / DJ Desk"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#101A3B] text-[#F8FAFC] placeholder-slate-500 text-sm border border-[#D4AF37]/30 focus:border-[#D4AF37] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-xs text-slate-300 mb-2">
+                  Allowed Dashboard Sections:
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                  {(
+                    [
+                      ['viewAttendance', 'Attendance'],
+                      ['viewStage', 'Stage Acts'],
+                      ['viewFavSongs', 'Fav Songs'],
+                      ['viewFavTeachers', 'Fav Teachers'],
+                      ['viewPhones', 'Phone Nos.'],
+                      ['exportCsv', 'Export CSV']
+                    ] as const
+                  ).map(([key, label]) => {
+                    const checked = newOrgPerms[key];
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() =>
+                          setNewOrgPerms((prev) => ({
+                            ...prev,
+                            [key]: !prev[key]
+                          }))
+                        }
+                        className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                          checked
+                            ? 'bg-[#D4AF37]/20 text-[#F5E1A4] border-[#D4AF37]'
+                            : 'bg-[#101A3B]/60 text-slate-400 border-slate-700'
+                        }`}
+                      >
+                        {checked ? '✓ ' : '+ '}
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                {orgManagerMsg ? (
+                  <span className="text-xs font-semibold text-emerald-300">
+                    {orgManagerMsg}
+                  </span>
+                ) : (
+                  <span className="text-xs text-slate-400">
+                    Changes sync directly to the Organizers tab in Google
+                    Sheets.
+                  </span>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSavingOrg}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-[#0B132B] bg-gradient-to-r from-[#D4AF37] to-[#F3D06B] hover:brightness-110 disabled:opacity-60 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{isSavingOrg ? 'Saving...' : 'Save Organizer ID'}</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Existing Organizers List */}
+            {organizers.length === 0 ? (
+              <p className="text-xs text-slate-400 text-center py-4">
+                No custom Organizer IDs created yet. Only Master Admin (#2611A)
+                currently has access.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {organizers.map((org: any) => (
+                  <div
+                    key={org.organizerId}
+                    className="rounded-2xl bg-[#0B132B]/75 border border-[#D4AF37]/25 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-sm font-bold text-[#D4AF37]">
+                          {org.organizerId}
+                        </span>
+                        <span className="text-sm font-semibold text-[#F8FAFC]">
+                          — {org.name}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            org.active
+                              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
+                              : 'bg-rose-500/15 text-rose-300 border border-rose-500/35'
+                          }`}
+                        >
+                          {org.active ? 'Active' : 'Disabled'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          ['viewAttendance', 'Attendance'],
+                          ['viewStage', 'Stage'],
+                          ['viewFavSongs', 'Songs'],
+                          ['viewFavTeachers', 'Teachers'],
+                          ['viewPhones', 'Phones'],
+                          ['exportCsv', 'CSV']
+                        ] as const
+                      ).map(([key, label]) => {
+                        const enabled = org.permissions?.[key];
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() =>
+                              handleToggleOrganizerPermission(org, key)
+                            }
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                              enabled
+                                ? 'bg-[#D4AF37]/20 text-[#F5E1A4] border-[#D4AF37]/60'
+                                : 'bg-white/[0.03] text-slate-500 border-slate-700'
+                            }`}
+                          >
+                            {enabled ? '✓ ' : ''}
+                            {label}
+                          </button>
+                        );
+                      })}
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleOrganizerActive(org)}
+                        title={org.active ? 'Deactivate ID' : 'Activate ID'}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/[0.06] hover:bg-white/15 text-slate-200 border border-slate-600 cursor-pointer ml-1"
+                      >
+                        {org.active ? (
+                          <>
+                            <UserX className="w-3 h-3 text-amber-400" />
+                            <span>Pause</span>
+                          </>
+                        ) : (
+                          <>
+                            <UserCheck className="w-3 h-3 text-emerald-400" />
+                            <span>Enable</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteOrganizer(org.organizerId)}
+                        title="Delete Organizer ID"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/10 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TOP SUMMARY STATS CARDS (Permission-Gated) */}
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-3.5">
+          <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-[#D4AF37]/30 p-4">
             <span className="text-xs text-slate-400 font-medium">
               Total Confirmed
             </span>
-            <p className="font-serif-display text-3xl font-bold text-[#F8FAFC] mt-1">
+            <p className="font-serif-display text-2xl sm:text-3xl font-bold text-[#F8FAFC] mt-1">
               {totalSubmissions}
             </p>
           </div>
 
-          <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-emerald-500/30 p-5">
-            <span className="text-xs text-emerald-300/80 font-medium">
-              Coming (Yes)
-            </span>
-            <p className="font-serif-display text-3xl font-bold text-emerald-300 mt-1">
-              {comingYesCount}
-            </p>
-          </div>
+          {perms.viewAttendance && (
+            <>
+              <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-emerald-500/30 p-4">
+                <span className="text-xs text-emerald-300/80 font-medium">
+                  Coming (Yes)
+                </span>
+                <p className="font-serif-display text-2xl sm:text-3xl font-bold text-emerald-300 mt-1">
+                  {comingYesCount}
+                </p>
+              </div>
 
-          <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-amber-400/35 p-5">
-            <span className="text-xs text-amber-300/85 font-medium">
-              Can't Say Yet
-            </span>
-            <p className="font-serif-display text-3xl font-bold text-amber-300 mt-1">
-              {cantSayCount}
-            </p>
-          </div>
+              <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-amber-400/35 p-4">
+                <span className="text-xs text-amber-300/85 font-medium">
+                  Can&apos;t Say Yet
+                </span>
+                <p className="font-serif-display text-2xl sm:text-3xl font-bold text-amber-300 mt-1">
+                  {cantSayCount}
+                </p>
+              </div>
 
-          <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-rose-400/35 p-5">
-            <span className="text-xs text-rose-300/85 font-medium">
-              Not Coming
-            </span>
-            <p className="font-serif-display text-3xl font-bold text-rose-300 mt-1">
-              {notComingCount}
-            </p>
-          </div>
+              <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-rose-400/35 p-4">
+                <span className="text-xs text-rose-300/85 font-medium">
+                  Not Coming
+                </span>
+                <p className="font-serif-display text-2xl sm:text-3xl font-bold text-rose-300 mt-1">
+                  {notComingCount}
+                </p>
+              </div>
+            </>
+          )}
+
+          {perms.viewStage && (
+            <>
+              <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-[#D4AF37]/35 p-4">
+                <span className="text-xs text-[#F5E1A4] font-medium">
+                  Stage Singing
+                </span>
+                <p className="font-serif-display text-2xl sm:text-3xl font-bold text-[#D4AF37] mt-1">
+                  {singingCount}
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#101A3B]/85 backdrop-blur-xl border border-indigo-400/35 p-4">
+                <span className="text-xs text-indigo-300 font-medium">
+                  Stage Speech
+                </span>
+                <p className="font-serif-display text-2xl sm:text-3xl font-bold text-indigo-300 mt-1">
+                  {speechCount}
+                </p>
+              </div>
+            </>
+          )}
         </div>
 
-        {/* Search & Stream Filter Controls */}
+        {/* SINGLE-ACTIVE FILTER PILLS & SEARCH BAR */}
         <div className="rounded-3xl bg-[#101A3B]/85 backdrop-blur-xl border border-[#D4AF37]/35 p-5 sm:p-7 shadow-[0_20px_55px_rgba(0,0,0,0.5)]">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-            <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-[#0B132B] border border-[#D4AF37]/25 self-start">
-              {['All', ...STREAM_OPTIONS].map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setActiveStreamFilter(tab)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    activeStreamFilter === tab
-                      ? 'bg-gradient-to-r from-[#D4AF37] to-[#F3D06B] text-[#0B132B] shadow'
-                      : 'text-slate-300 hover:text-[#F8FAFC]'
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
+          <div className="flex flex-col gap-4 mb-6">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <span>
+                  Showing{' '}
+                  <strong className="text-[#F8FAFC]">
+                    {filteredRows.length}
+                  </strong>{' '}
+                  of {totalSubmissions} seniors
+                </span>
+                {activeFilter.group !== 'all' && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/40 font-semibold">
+                    Filter: {activeFilter.value}
+                  </span>
+                )}
+              </div>
+
+              <div className="relative w-full lg:w-80">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search visible details..."
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0B132B]/90 text-[#F8FAFC] placeholder-slate-500 text-xs sm:text-sm border border-[#D4AF37]/30 focus:border-[#D4AF37] focus:outline-none"
+                />
+              </div>
             </div>
 
-            <div className="relative w-full lg:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search name, phone, teacher, or song..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0B132B]/90 text-[#F8FAFC] placeholder-slate-500 text-xs sm:text-sm border border-[#D4AF37]/30 focus:border-[#D4AF37] focus:outline-none"
-              />
+            {/* Single-Active Filter Strip: Only one filter pill can be active at any time */}
+            <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-2xl bg-[#0B132B] border border-[#D4AF37]/25">
+              <button
+                type="button"
+                onClick={() => handleSelectSingleFilter('all', 'All')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeFilter.group === 'all'
+                    ? 'bg-gradient-to-r from-[#D4AF37] to-[#F3D06B] text-[#0B132B] shadow'
+                    : 'text-slate-300 hover:text-[#F8FAFC]'
+                }`}
+              >
+                All
+              </button>
+
+              <span className="text-slate-700 px-1">|</span>
+
+              {STREAM_OPTIONS.map((streamOpt) => {
+                const isActive =
+                  activeFilter.group === 'stream' &&
+                  activeFilter.value === streamOpt;
+                return (
+                  <button
+                    key={streamOpt}
+                    type="button"
+                    onClick={() =>
+                      handleSelectSingleFilter('stream', streamOpt)
+                    }
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-gradient-to-r from-[#D4AF37] to-[#F3D06B] text-[#0B132B] shadow'
+                        : 'text-slate-300 hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    {streamOpt}
+                  </button>
+                );
+              })}
+
+              {perms.viewAttendance && (
+                <>
+                  <span className="text-slate-700 px-1">|</span>
+                  {[
+                    { value: "Yes, I'm Coming", label: 'Coming' },
+                    { value: "Can't Say Yet", label: "Can't Say" },
+                    { value: "No, Can't Make It", label: 'Not Coming' }
+                  ].map((attOpt) => {
+                    const isActive =
+                      activeFilter.group === 'attendance' &&
+                      activeFilter.value === attOpt.value;
+                    return (
+                      <button
+                        key={attOpt.value}
+                        type="button"
+                        onClick={() =>
+                          handleSelectSingleFilter('attendance', attOpt.value)
+                        }
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          isActive
+                            ? 'bg-emerald-400 text-[#0B132B] shadow'
+                            : 'text-emerald-200/80 hover:text-emerald-200'
+                        }`}
+                      >
+                        {attOpt.label}
+                      </button>
+                    );
+                  })}
+                </>
+              )}
+
+              {perms.viewStage && (
+                <>
+                  <span className="text-slate-700 px-1">|</span>
+                  {['Singing', 'Speech', 'Just Enjoying'].map((stageOpt) => {
+                    const isActive =
+                      activeFilter.group === 'stage' &&
+                      activeFilter.value === stageOpt;
+                    return (
+                      <button
+                        key={stageOpt}
+                        type="button"
+                        onClick={() =>
+                          handleSelectSingleFilter('stage', stageOpt)
+                        }
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          isActive
+                            ? 'bg-indigo-400 text-[#0B132B] shadow'
+                            : 'text-indigo-200/80 hover:text-indigo-200'
+                        }`}
+                      >
+                        {stageOpt}
+                      </button>
+                    );
+                  })}
+                </>
+              )}
             </div>
           </div>
 
@@ -2303,79 +3113,107 @@ function OrganizerDashboardPage({
             </div>
           ) : (
             <div className="space-y-4">
-              {filteredRows.map((student) => (
-                <div
-                  key={student.id}
-                  className="rounded-2xl border bg-[#0B132B]/75 border-[#D4AF37]/30 hover:border-[#D4AF37]/60 p-4 sm:p-5 transition-colors"
-                >
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-                    <div className="lg:col-span-5 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-serif-display text-lg font-bold text-[#F8FAFC]">
-                          {student.fullName}
-                        </h3>
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
-                          Confirmed
-                        </span>
+              {filteredRows.map((student) => {
+                const singing = isYes(student.singingParticipation);
+                const speech = isYes(student.speechParticipation);
+
+                return (
+                  <div
+                    key={student.id}
+                    className="rounded-2xl border bg-[#0B132B]/75 border-[#D4AF37]/30 hover:border-[#D4AF37]/60 p-4 sm:p-5 transition-colors"
+                  >
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start lg:items-center">
+                      {/* Identity & Phone/Attendance */}
+                      <div className="lg:col-span-5 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-serif-display text-lg font-bold text-[#F8FAFC]">
+                            {student.fullName}
+                          </h3>
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+                            Confirmed
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-sm text-[#F5E1A4] font-medium">
+                          {student.stream} • Sec {student.section}
+                        </p>
+                        {(perms.viewPhones || perms.viewAttendance) && (
+                          <p className="text-xs text-slate-400 flex flex-wrap items-center gap-1.5">
+                            {perms.viewPhones && (
+                              <>
+                                <Phone className="w-3.5 h-3.5 text-[#D4AF37]" />
+                                <span>
+                                  +91 {normalizePhone10(student.whatsapp)}
+                                </span>
+                              </>
+                            )}
+                            {perms.viewPhones && perms.viewAttendance && (
+                              <span className="text-slate-600">•</span>
+                            )}
+                            {perms.viewAttendance && (
+                              <span className="text-slate-300">
+                                {student.attendance}
+                              </span>
+                            )}
+                          </p>
+                        )}
                       </div>
-                      <p className="text-xs sm:text-sm text-[#F5E1A4] font-medium">
-                        {student.stream} • Sec {student.section}
-                      </p>
-                      <p className="text-xs text-slate-400 flex items-center gap-1.5">
-                        <Phone className="w-3.5 h-3.5 text-[#D4AF37]" />
-                        <span>+91 {normalizePhone10(student.whatsapp)}</span>
-                        <span className="text-slate-600">•</span>
-                        <span className="text-slate-300">
-                          {student.attendance}
-                        </span>
-                      </p>
-                    </div>
 
-                    <div className="lg:col-span-4 space-y-1.5">
-                      <p className="text-xs text-slate-300 flex items-center gap-1.5">
-                        <Music className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
-                        <span className="truncate">{student.favSong}</span>
-                      </p>
-                      <p className="text-xs text-slate-400 flex items-center gap-1.5">
-                        <GraduationCap className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
-                        <span className="truncate">
-                          Fav Teacher: {student.favTeacher}
-                        </span>
-                      </p>
-                    </div>
+                      {/* Playlist Song & Favourite Teacher */}
+                      <div className="lg:col-span-4 space-y-1.5">
+                        {perms.viewFavSongs && (
+                          <p className="text-xs text-slate-300 flex items-center gap-1.5">
+                            <Music className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                            <span className="truncate">{student.favSong}</span>
+                          </p>
+                        )}
+                        {perms.viewFavTeachers && (
+                          <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                            <GraduationCap className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                            <span className="truncate">
+                              Fav Teacher: {student.favTeacher}
+                            </span>
+                          </p>
+                        )}
+                      </div>
 
-                    <div className="lg:col-span-3 flex flex-wrap items-center justify-start lg:justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPreviewPhotoModal({
-                            title: `${student.fullName} — School Memory Photo`,
-                            url: student.schoolPhotoUrl
-                          })
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-white/[0.05] hover:bg-[#D4AF37]/15 text-[#F8FAFC] border border-[#D4AF37]/25 transition-colors cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-[#D4AF37]" />
-                        <span>School Photo</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPreviewPhotoModal({
-                            title: `${student.fullName} — Personal / Solo Photo`,
-                            url: student.soloPhotoUrl
-                          })
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-white/[0.05] hover:bg-[#D4AF37]/15 text-[#F8FAFC] border border-[#D4AF37]/25 transition-colors cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-[#D4AF37]" />
-                        <span>Solo Photo</span>
-                      </button>
+                      {/* Stage Participation Badges */}
+                      <div className="lg:col-span-3 flex flex-col items-start lg:items-end gap-1.5">
+                        {perms.viewStage ? (
+                          singing || speech ? (
+                            <>
+                              {singing && (
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-[#D4AF37]/15 text-[#F5E1A4] border border-[#D4AF37]/40 max-w-full">
+                                  <Music className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                                  <span className="truncate">
+                                    Singing: {student.songName}
+                                  </span>
+                                </span>
+                              )}
+                              {speech && (
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-indigo-500/15 text-indigo-200 border border-indigo-400/40 max-w-full">
+                                  <Mic className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+                                  <span className="truncate">
+                                    Speech: {student.speechTopic}
+                                  </span>
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium bg-white/[0.04] text-slate-400 border border-slate-700">
+                              <PartyPopper className="w-3.5 h-3.5 text-slate-400" />
+                              <span>Just Enjoying</span>
+                            </span>
+                          )
+                        ) : (
+                          <span className="text-[11px] text-slate-500 italic">
+                            Stage details restricted
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -2388,10 +3226,12 @@ function OrganizerDashboardPage({
 // MAIN APP COMPONENT (Client-Side Routing: '/', '/form', '/status', '/dashboard')
 // ============================================================================
 export default function App() {
-  const [submissions, setSubmissions] = useState([]);
-  const [preloadedStatusStudent, setPreloadedStatusStudent] = useState(null);
+  const [submissions, setSubmissions] = useState<any[]>([]);
+  const [organizers, setOrganizers] = useState<any[]>([]);
+  const [preloadedStatusStudent, setPreloadedStatusStudent] =
+    useState<any>(null);
 
-  const resolveRoute = (pathname) => {
+  const resolveRoute = (pathname: string) => {
     if (pathname === '/form') return '/form';
     if (pathname === '/status') return '/status';
     if (pathname === '/dashboard') return '/dashboard';
@@ -2415,7 +3255,7 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const navigateTo = (targetPath) => {
+  const navigateTo = (targetPath: string) => {
     const normalized = resolveRoute(targetPath);
     if (normalized !== '/status') {
       setPreloadedStatusStudent(null);
@@ -2434,11 +3274,23 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleAddSubmission = (newRecord) => {
+  const handleSyncAll = (bundle: {
+    submissions: any[];
+    organizers: any[];
+  }) => {
+    setSubmissions(bundle.submissions);
+    setOrganizers(bundle.organizers);
+  };
+
+  const handleAddSubmission = (newRecord: any) => {
     setSubmissions((prev) => [newRecord, ...prev]);
   };
 
-  const handleUpdateAttendanceLocally = (id, whatsapp, newAttendance) => {
+  const handleUpdateAttendanceLocally = (
+    id: string,
+    whatsapp: string,
+    newAttendance: string
+  ) => {
     const phone10 = normalizePhone10(whatsapp);
     setSubmissions((prev) =>
       prev.map((item) =>
@@ -2449,7 +3301,7 @@ export default function App() {
     );
   };
 
-  const handleAutoLoginToStatus = (existingStudent) => {
+  const handleAutoLoginToStatus = (existingStudent: any) => {
     setPreloadedStatusStudent(existingStudent);
     try {
       window.history.pushState({}, '', '/status');
@@ -2499,7 +3351,7 @@ export default function App() {
           onNavigate={navigateTo}
           submissions={submissions}
           onAddSubmission={handleAddSubmission}
-          onSyncSubmissions={setSubmissions}
+          onSyncAll={handleSyncAll}
           onAutoLoginToStatus={handleAutoLoginToStatus}
           onUpdateAttendance={handleUpdateAttendanceLocally}
         />
@@ -2507,7 +3359,7 @@ export default function App() {
         <StudentStatusPage
           onNavigate={navigateTo}
           submissions={submissions}
-          onSyncSubmissions={setSubmissions}
+          onSyncAll={handleSyncAll}
           preloadedStudent={preloadedStatusStudent}
           onClearPreloaded={() => setPreloadedStatusStudent(null)}
           onUpdateAttendance={handleUpdateAttendanceLocally}
@@ -2516,7 +3368,8 @@ export default function App() {
         <OrganizerDashboardPage
           onNavigate={navigateTo}
           submissions={submissions}
-          onSyncSubmissions={setSubmissions}
+          organizers={organizers}
+          onSyncAll={handleSyncAll}
         />
       ) : (
         <HomePage onNavigate={navigateTo} />
