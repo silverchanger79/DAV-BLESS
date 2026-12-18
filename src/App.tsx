@@ -35,7 +35,9 @@ import {
   UserX,
   PartyPopper,
   LogIn,
-  X
+  X,
+  MessageCircle,
+  Pencil
 } from 'lucide-react';
 
 // ============================================================================
@@ -175,6 +177,29 @@ async function updateAttendanceInSheet(
       id,
       whatsapp,
       attendance
+    })
+  });
+}
+
+async function updateStudentDetailsInSheet(payload: {
+  id: string;
+  whatsapp: string;
+  attendance: string;
+  favSong: string;
+  singingParticipation: string;
+  songName: string;
+  speechParticipation: string;
+  speechTopic: string;
+}) {
+  await fetch(GOOGLE_SHEET_WEB_APP_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8'
+    },
+    body: JSON.stringify({
+      action: 'updateDetails',
+      ...payload
     })
   });
 }
@@ -2328,6 +2353,10 @@ function OrganizerDashboardPage({
   const [orgManagerMsg, setOrgManagerMsg] = useState('');
   const [isSavingOrg, setIsSavingOrg] = useState(false);
 
+  // Master Admin Edit Student Details Modal State
+  const [editingStudent, setEditingStudent] = useState<any | null>(null);
+  const [isSavingStudentEdit, setIsSavingStudentEdit] = useState(false);
+
   const loadFromGoogleSheet = async () => {
     setIsLoadingRows(true);
     try {
@@ -3270,6 +3299,34 @@ function OrganizerDashboardPage({
                           <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-[#388E7C]/20 text-[#8CE0CE] border border-[#388E7C]/40">
                             Confirmed
                           </span>
+                          {isMaster && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingStudent({
+                                  ...student,
+                                  singingParticipation: isYes(
+                                    student.singingParticipation
+                                  ),
+                                  songName:
+                                    student.songName === '-------'
+                                      ? ''
+                                      : student.songName || '',
+                                  speechParticipation: isYes(
+                                    student.speechParticipation
+                                  ),
+                                  speechTopic:
+                                    student.speechTopic === '-------'
+                                      ? ''
+                                      : student.speechTopic || ''
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#DAB370]/15 hover:bg-[#DAB370]/30 text-[#E6CFA6] border border-[#DAB370]/35 cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                          )}
                         </div>
                         <p className="text-xs sm:text-sm text-[#E6CFA6] font-medium">
                           {student.stream} • Sec {student.section}
@@ -3277,12 +3334,20 @@ function OrganizerDashboardPage({
                         {(perms.viewPhones || perms.viewAttendance) && (
                           <p className="text-xs text-[#A89F9A] flex flex-wrap items-center gap-1.5">
                             {perms.viewPhones && (
-                              <>
-                                <Phone className="w-3.5 h-3.5 text-[#DAB370]" />
+                              <a
+                                href={`https://wa.me/91${normalizePhone10(
+                                  student.whatsapp
+                                )}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[#8CE0CE] hover:text-[#FAF6F0] bg-[#388E7C]/15 hover:bg-[#388E7C]/30 border border-[#388E7C]/35 px-2 py-0.5 rounded-md transition-colors"
+                                title="Open WhatsApp chat"
+                              >
+                                <MessageCircle className="w-3 h-3" />
                                 <span>
                                   +91 {normalizePhone10(student.whatsapp)}
                                 </span>
-                              </>
+                              </a>
                             )}
                             {perms.viewPhones && perms.viewAttendance && (
                               <span className="text-white/20">•</span>
@@ -3354,6 +3419,189 @@ function OrganizerDashboardPage({
           )}
         </div>
       </main>
+
+      {/* Master Admin Edit Student Details Modal */}
+      {editingStudent && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+          onClick={() => setEditingStudent(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-[#1A1516] border border-[#DAB370]/40 p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-serif-display text-lg font-bold text-[#FAF6F0]">
+                Edit Details — {editingStudent.fullName}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingStudent(null)}
+                className="text-[#A89F9A] hover:text-[#FAF6F0] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-[#C4BCB6] mb-1">Attendance</label>
+                <select
+                  value={editingStudent.attendance}
+                  onChange={(e) =>
+                    setEditingStudent((prev: any) => ({
+                      ...prev,
+                      attendance: e.target.value
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-[#120F10] text-[#FAF6F0] border border-[#DAB370]/25"
+                >
+                  {ATTENDANCE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[#C4BCB6] mb-1">
+                  Favourite Song
+                </label>
+                <input
+                  type="text"
+                  value={editingStudent.favSong}
+                  onChange={(e) =>
+                    setEditingStudent((prev: any) => ({
+                      ...prev,
+                      favSong: e.target.value
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-[#120F10] text-[#FAF6F0] border border-[#DAB370]/25"
+                />
+              </div>
+
+              <div className="flex items-center gap-4 pt-1">
+                <label className="inline-flex items-center gap-1.5 text-[#FAF6F0] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingStudent.singingParticipation)}
+                    onChange={(e) =>
+                      setEditingStudent((prev: any) => ({
+                        ...prev,
+                        singingParticipation: e.target.checked
+                      }))
+                    }
+                  />
+                  <span>Singing</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-[#FAF6F0] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingStudent.speechParticipation)}
+                    onChange={(e) =>
+                      setEditingStudent((prev: any) => ({
+                        ...prev,
+                        speechParticipation: e.target.checked
+                      }))
+                    }
+                  />
+                  <span>Speech</span>
+                </label>
+              </div>
+
+              {editingStudent.singingParticipation && (
+                <div>
+                  <label className="block text-[#C4BCB6] mb-1">Song Name</label>
+                  <input
+                    type="text"
+                    value={editingStudent.songName}
+                    onChange={(e) =>
+                      setEditingStudent((prev: any) => ({
+                        ...prev,
+                        songName: e.target.value
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-[#120F10] text-[#FAF6F0] border border-[#DAB370]/25"
+                  />
+                </div>
+              )}
+
+              {editingStudent.speechParticipation && (
+                <div>
+                  <label className="block text-[#C4BCB6] mb-1">
+                    Speech Topic
+                  </label>
+                  <input
+                    type="text"
+                    value={editingStudent.speechTopic}
+                    onChange={(e) =>
+                      setEditingStudent((prev: any) => ({
+                        ...prev,
+                        speechTopic: e.target.value
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-[#120F10] text-[#FAF6F0] border border-[#DAB370]/25"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingStudent(null)}
+                className="px-4 py-2 rounded-lg text-xs text-[#C4BCB6] bg-white/5 hover:bg-white/10 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSavingStudentEdit}
+                onClick={async () => {
+                  setIsSavingStudentEdit(true);
+                  const isNotComing =
+                    editingStudent.attendance === "No, Can't Make It";
+                  const payload = {
+                    id: editingStudent.id,
+                    whatsapp: normalizePhone10(editingStudent.whatsapp),
+                    attendance: editingStudent.attendance,
+                    favSong: editingStudent.favSong,
+                    singingParticipation:
+                      !isNotComing && editingStudent.singingParticipation
+                        ? 'Yes'
+                        : 'No',
+                    songName:
+                      !isNotComing && editingStudent.singingParticipation
+                        ? editingStudent.songName || '-------'
+                        : '-------',
+                    speechParticipation:
+                      !isNotComing && editingStudent.speechParticipation
+                        ? 'Yes'
+                        : 'No',
+                    speechTopic:
+                      !isNotComing && editingStudent.speechParticipation
+                        ? editingStudent.speechTopic || '-------'
+                        : '-------'
+                  };
+                  await updateStudentDetailsInSheet(payload);
+                  onSyncAll({
+                    submissions: submissions.map((s) =>
+                      s.id === payload.id ? { ...s, ...payload } : s
+                    ),
+                    organizers
+                  });
+                  setIsSavingStudentEdit(false);
+                  setEditingStudent(null);
+                }}
+                className="px-4 py-2 rounded-lg text-xs font-bold text-[#151112] bg-[#EAB34B] hover:bg-[#F2C162] cursor-pointer disabled:opacity-60"
+              >
+                {isSavingStudentEdit ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
