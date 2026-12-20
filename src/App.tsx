@@ -57,14 +57,6 @@ const STREAM_OPTIONS = [
   '12 Humanities'
 ];
 
-const BATCH_SIZE_OPTIONS = [
-  { label: 'All', value: 0 },
-  { label: '5 / batch', value: 5 },
-  { label: '10 / batch', value: 10 },
-  { label: '15 / batch', value: 15 },
-  { label: '20 / batch', value: 20 }
-];
-
 const CEREMONY_TIMELINE = [
   {
     date: '11 December',
@@ -130,9 +122,6 @@ const FULL_ADMIN_PERMISSIONS = {
   viewPhones: true,
   exportCsv: true
 };
-
-// Subtle, editorial Indian block-print lattice watermark (stationary on scroll)
-const EDITORIAL_MOTIF_BG = `url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23DAB370' stroke-opacity='0.055' stroke-width='1'%3E%3Cpath d='M60 8 L112 60 L60 112 L8 60 Z'/%3E%3Ccircle cx='60' cy='60' r='26'/%3E%3Ccircle cx='60' cy='60' r='8'/%3E%3Cpath d='M60 0 L60 16 M60 104 L60 120 M0 60 L16 60 M104 60 L120 60'/%3E%3C/g%3E%3C/svg%3E")`;
 
 // ============================================================================
 // GOOGLE SHEETS APPS SCRIPT API HELPERS
@@ -562,7 +551,7 @@ function LoginChoiceModal({
                   Login as Participant
                 </span>
                 <span className="block text-xs text-[#A89F9A] mt-0.5">
-                  Class 12 Seniors — Check status, edit details &amp; download pass
+                  Class 12 Seniors — Check status, update RSVP &amp; download pass
                 </span>
               </div>
             </div>
@@ -586,7 +575,7 @@ function LoginChoiceModal({
                   Login as Team Member / Organizer
                 </span>
                 <span className="block text-xs text-[#A89F9A] mt-0.5">
-                  Class 11 Committee — Guest roster, batches &amp; stage acts
+                  Class 11 Committee — Guest roster, stage acts &amp; permissions
                 </span>
               </div>
             </div>
@@ -1037,7 +1026,7 @@ function UnlockMemoriesPassCard({
 }
 
 // ============================================================================
-// COMPONENT: MINIMAL STICKY BOTTOM YELLOW LOGIN PILL
+// STICKY BOTTOM YELLOW LOGIN PILL & SHARED FOOTER
 // ============================================================================
 function StickyBottomLoginPill({
   isHidden,
@@ -1072,9 +1061,6 @@ function StickyBottomLoginPill({
   );
 }
 
-// ============================================================================
-// SHARED TWO-LINE EDITORIAL FOOTER
-// ============================================================================
 function EditorialFooter({
   onNavigate,
   onOpenLogin
@@ -2303,7 +2289,7 @@ function StudentStatusPage({
           onSyncAll(bundle);
         }
       } catch {
-        // Fallback to locally cached submissions if offline
+        // Fallback to local cache
       }
 
       const matchedRecord = latestList.find(
@@ -2499,7 +2485,7 @@ function StudentStatusPage({
 
 // ============================================================================
 // PAGE 4: MULTI-LEVEL PERMISSION ORGANIZER DASHBOARD ('/dashboard')
-// (WITH BATCH SPLITTER / PAGINATION TO SPLIT WORK)
+// (WITH BATCH / PAGINATION SPLITTER: ALL, 5, 10, 15, 20 PER BATCH)
 // ============================================================================
 function OrganizerDashboardPage({
   onNavigate,
@@ -2533,14 +2519,9 @@ function OrganizerDashboardPage({
 
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Batch Splitter / Pagination State (0 = show All)
+  // Batch / Pagination Splitter State (0 = Show All)
   const [batchSize, setBatchSize] = useState<number>(0);
   const [currentBatch, setCurrentBatch] = useState<number>(1);
-
-  // Reset to Batch 1 whenever filter, search, or batch size changes
-  useEffect(() => {
-    setCurrentBatch(1);
-  }, [activeFilter.group, activeFilter.value, searchQuery, batchSize]);
 
   // Master Admin Organizer Manager State
   const [showOrgManager, setShowOrgManager] = useState(false);
@@ -2555,6 +2536,11 @@ function OrganizerDashboardPage({
   // Master Admin Edit Student Details Modal State
   const [editingStudent, setEditingStudent] = useState<any | null>(null);
   const [isSavingStudentEdit, setIsSavingStudentEdit] = useState(false);
+
+  // Reset to Batch 1 whenever filter, search, or batchSize changes
+  useEffect(() => {
+    setCurrentBatch(1);
+  }, [activeFilter, searchQuery, batchSize]);
 
   const loadFromGoogleSheet = async () => {
     setIsLoadingRows(true);
@@ -2960,7 +2946,7 @@ function OrganizerDashboardPage({
     );
   });
 
-  // Compute Batch Slice
+  // Batch / Pagination Calculations
   const totalBatches =
     batchSize > 0 ? Math.max(1, Math.ceil(filteredRows.length / batchSize)) : 1;
   const safeBatch = Math.min(currentBatch, totalBatches);
@@ -3278,6 +3264,7 @@ function OrganizerDashboardPage({
           </section>
         )}
 
+        {/* TOP SUMMARY STATS CARDS */}
         <div className="grid grid-cols-2 lg:grid-cols-6 gap-3.5">
           <div className="rounded-xl bg-[#1A1516]/95 border border-[#DAB370]/25 p-4">
             <span className="text-xs text-[#A89F9A] font-medium">
@@ -3342,37 +3329,25 @@ function OrganizerDashboardPage({
           )}
         </div>
 
+        {/* FILTER, SEARCH & BATCH SPLITTER PANEL */}
         <div className="rounded-2xl bg-[#1A1516]/95 border border-[#DAB370]/25 p-5 sm:p-7 shadow-[0_20px_55px_rgba(0,0,0,0.5)]">
           <div className="flex flex-col gap-4 mb-6">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-xs text-[#A89F9A]">
                 <span>
-                  {filteredRows.length === 0 ? (
-                    <>
-                      Showing <strong className="text-[#FAF6F0]">0</strong> of{' '}
-                      {totalSubmissions} seniors
-                    </>
-                  ) : batchSize > 0 ? (
-                    <>
-                      Showing{' '}
-                      <strong className="text-[#EAB34B]">
-                        #{startIndex + 1}–{endIndex}
-                      </strong>{' '}
-                      of{' '}
-                      <strong className="text-[#FAF6F0]">
-                        {filteredRows.length}
-                      </strong>{' '}
-                      (Batch {safeBatch} of {totalBatches})
-                    </>
-                  ) : (
-                    <>
-                      Showing{' '}
-                      <strong className="text-[#FAF6F0]">
-                        {filteredRows.length}
-                      </strong>{' '}
-                      of {totalSubmissions} seniors
-                    </>
-                  )}
+                  Showing{' '}
+                  <strong className="text-[#FAF6F0]">
+                    {filteredRows.length === 0
+                      ? '0'
+                      : batchSize > 0
+                        ? `${startIndex + 1}–${endIndex}`
+                        : filteredRows.length}
+                  </strong>{' '}
+                  of{' '}
+                  <strong className="text-[#FAF6F0]">
+                    {filteredRows.length}
+                  </strong>{' '}
+                  matching ({totalSubmissions} total)
                 </span>
                 {activeFilter.group !== 'all' && (
                   <span className="px-2.5 py-0.5 rounded-md bg-[#DAB370]/15 text-[#DAB370] border border-[#DAB370]/35 font-semibold">
@@ -3383,29 +3358,33 @@ function OrganizerDashboardPage({
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                 {/* Batch Size Selector */}
-                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#120F10] border border-[#DAB370]/25">
-                  <span className="text-[11px] font-semibold text-[#DAB370] uppercase tracking-wider whitespace-nowrap">
-                    Split:
+                <div className="flex items-center gap-1.5 bg-[#120F10] border border-[#DAB370]/25 rounded-xl px-2.5 py-1.5 shrink-0">
+                  <span className="text-[11px] font-semibold text-[#DAB370] whitespace-nowrap">
+                    Split in:
                   </span>
-                  <select
-                    value={batchSize}
-                    onChange={(e) => setBatchSize(Number(e.target.value))}
-                    aria-label="Split list into batches"
-                    className="bg-transparent text-xs sm:text-sm font-semibold text-[#FAF6F0] focus:outline-none cursor-pointer"
-                  >
-                    {BATCH_SIZE_OPTIONS.map((opt) => (
-                      <option
-                        key={opt.value}
-                        value={opt.value}
-                        className="bg-[#120F10] text-[#FAF6F0]"
-                      >
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                  {[
+                    { value: 0, label: 'All' },
+                    { value: 5, label: '5' },
+                    { value: 10, label: '10' },
+                    { value: 15, label: '15' },
+                    { value: 20, label: '20' }
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setBatchSize(opt.value)}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                        batchSize === opt.value
+                          ? 'bg-[#EAB34B] text-[#151112]'
+                          : 'text-[#C4BCB6] hover:text-[#FAF6F0] hover:bg-white/5'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
 
-                <div className="relative w-full sm:w-64 lg:w-72">
+                <div className="relative w-full sm:w-64">
                   <Search className="w-4 h-4 text-[#8E847E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
@@ -3418,6 +3397,7 @@ function OrganizerDashboardPage({
               </div>
             </div>
 
+            {/* Single-Active Filter Strip */}
             <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-xl bg-[#120F10] border border-[#DAB370]/20">
               <button
                 type="button"
@@ -3514,14 +3494,14 @@ function OrganizerDashboardPage({
               )}
             </div>
 
-            {/* Batch Navigator Pills (Visible when Split > 0 and > 1 batch) */}
+            {/* Batch Navigation Bar (Shown when Split mode is active) */}
             {batchSize > 0 && filteredRows.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#120F10] border border-[#DAB370]/25">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#120F10] border border-[#DAB370]/30">
                 <button
                   type="button"
                   disabled={safeBatch <= 1}
                   onClick={() => setCurrentBatch((b) => Math.max(1, b - 1))}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#E6CFA6] bg-white/[0.04] hover:bg-white/10 border border-[#DAB370]/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1E191A] hover:bg-[#282122] text-[#E6CFA6] border border-[#DAB370]/25 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   <span>Prev</span>
@@ -3529,28 +3509,25 @@ function OrganizerDashboardPage({
 
                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                   {Array.from({ length: totalBatches }, (_, idx) => {
-                    const batchNum = idx + 1;
-                    const rangeStart = idx * batchSize + 1;
-                    const rangeEnd = Math.min(
-                      batchNum * batchSize,
+                    const bNum = idx + 1;
+                    const bStart = idx * batchSize + 1;
+                    const bEnd = Math.min(
+                      (idx + 1) * batchSize,
                       filteredRows.length
                     );
-                    const isCurrent = batchNum === safeBatch;
+                    const active = bNum === safeBatch;
                     return (
                       <button
-                        key={batchNum}
+                        key={bNum}
                         type="button"
-                        onClick={() => setCurrentBatch(batchNum)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                          isCurrent
+                        onClick={() => setCurrentBatch(bNum)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                          active
                             ? 'bg-[#EAB34B] text-[#151112] border-[#EAB34B]'
-                            : 'bg-white/[0.03] text-[#C4BCB6] border-[#DAB370]/20 hover:border-[#DAB370]/55 hover:text-[#FAF6F0]'
+                            : 'bg-white/[0.03] text-[#C4BCB6] border-white/10 hover:border-[#DAB370]/50'
                         }`}
                       >
-                        {batchNum}{' '}
-                        <span className="font-normal opacity-80">
-                          ({rangeStart}–{rangeEnd})
-                        </span>
+                        Batch {bNum} ({bStart}–{bEnd})
                       </button>
                     );
                   })}
@@ -3562,7 +3539,7 @@ function OrganizerDashboardPage({
                   onClick={() =>
                     setCurrentBatch((b) => Math.min(totalBatches, b + 1))
                   }
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#E6CFA6] bg-white/[0.04] hover:bg-white/10 border border-[#DAB370]/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1E191A] hover:bg-[#282122] text-[#E6CFA6] border border-[#DAB370]/25 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <span>Next</span>
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -3576,7 +3553,7 @@ function OrganizerDashboardPage({
               <Clock className="w-4 h-4 animate-spin text-[#DAB370]" />
               <span>Loading submissions from Google Sheet...</span>
             </div>
-          ) : filteredRows.length === 0 ? (
+          ) : displayedRows.length === 0 ? (
             <div className="text-center py-12 text-[#9E948E] text-sm">
               {submissions.length === 0
                 ? 'No student submissions recorded yet.'
@@ -3585,9 +3562,9 @@ function OrganizerDashboardPage({
           ) : (
             <div className="space-y-3.5">
               {displayedRows.map((student, idx) => {
-                const displayNumber = startIndex + idx + 1;
                 const singing = isYes(student.singingParticipation);
                 const speech = isYes(student.speechParticipation);
+                const rowNumber = startIndex + idx + 1;
 
                 return (
                   <div
@@ -3597,8 +3574,8 @@ function OrganizerDashboardPage({
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start lg:items-center">
                       <div className="lg:col-span-5 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-md text-[11px] font-bold bg-[#DAB370]/15 text-[#DAB370] border border-[#DAB370]/30">
-                            #{displayNumber}
+                          <span className="text-[11px] font-mono font-bold text-[#DAB370] bg-[#DAB370]/10 border border-[#DAB370]/25 px-1.5 py-0.5 rounded">
+                            #{rowNumber}
                           </span>
                           <h3 className="font-serif-display text-lg font-bold text-[#FAF6F0]">
                             {student.fullName}
@@ -3720,3 +3697,346 @@ function OrganizerDashboardPage({
                       </div>
                     </div>
                   </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* Master Admin Edit Student Details Modal */}
+      {editingStudent && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+          onClick={() => setEditingStudent(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-[#1A1516] border border-[#DAB370]/40 p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-serif-display text-lg font-bold text-[#FAF6F0]">
+                Edit Details — {editingStudent.fullName}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingStudent(null)}
+                className="text-[#A89F9A] hover:text-[#FAF6F0] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-[#C4BCB6] mb-1">Attendance</label>
+                <select
+                  value={editingStudent.attendance}
+                  onChange={(e) =>
+                    setEditingStudent((prev: any) => ({
+                      ...prev,
+                      attendance: e.target.value
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-[#120F10] text-[#FAF6F0] border border-[#DAB370]/25"
+                >
+                  {ATTENDANCE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[#C4BCB6] mb-1">
+                  Favourite Song
+                </label>
+                <input
+                  type="text"
+                  value={editingStudent.favSong}
+                  onChange={(e) =>
+                    setEditingStudent((prev: any) => ({
+                      ...prev,
+                      favSong: e.target.value
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-[#120F10] text-[#FAF6F0] border border-[#DAB370]/25"
+                />
+              </div>
+
+              <div className="flex items-center gap-4 pt-1">
+                <label className="inline-flex items-center gap-1.5 text-[#FAF6F0] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingStudent.singingParticipation)}
+                    onChange={(e) =>
+                      setEditingStudent((prev: any) => ({
+                        ...prev,
+                        singingParticipation: e.target.checked
+                      }))
+                    }
+                  />
+                  <span>Singing</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-[#FAF6F0] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingStudent.speechParticipation)}
+                    onChange={(e) =>
+                      setEditingStudent((prev: any) => ({
+                        ...prev,
+                        speechParticipation: e.target.checked
+                      }))
+                    }
+                  />
+                  <span>Speech</span>
+                </label>
+              </div>
+
+              {editingStudent.singingParticipation && (
+                <div>
+                  <label className="block text-[#C4BCB6] mb-1">Song Name</label>
+                  <input
+                    type="text"
+                    value={editingStudent.songName}
+                    onChange={(e) =>
+                      setEditingStudent((prev: any) => ({
+                        ...prev,
+                        songName: e.target.value
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-[#120F10] text-[#FAF6F0] border border-[#DAB370]/25"
+                  />
+                </div>
+              )}
+
+              {editingStudent.speechParticipation && (
+                <div>
+                  <label className="block text-[#C4BCB6] mb-1">
+                    Speech Topic
+                  </label>
+                  <input
+                    type="text"
+                    value={editingStudent.speechTopic}
+                    onChange={(e) =>
+                      setEditingStudent((prev: any) => ({
+                        ...prev,
+                        speechTopic: e.target.value
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-[#120F10] text-[#FAF6F0] border border-[#DAB370]/25"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingStudent(null)}
+                className="px-4 py-2 rounded-lg text-xs text-[#C4BCB6] bg-white/5 hover:bg-white/10 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSavingStudentEdit}
+                onClick={async () => {
+                  setIsSavingStudentEdit(true);
+                  const isNotComing =
+                    editingStudent.attendance === "No, Can't Make It";
+                  const payload = {
+                    id: editingStudent.id,
+                    whatsapp: normalizePhone10(editingStudent.whatsapp),
+                    attendance: editingStudent.attendance,
+                    favSong: editingStudent.favSong,
+                    singingParticipation:
+                      !isNotComing && editingStudent.singingParticipation
+                        ? 'Yes'
+                        : 'No',
+                    songName:
+                      !isNotComing && editingStudent.singingParticipation
+                        ? editingStudent.songName || '-------'
+                        : '-------',
+                    speechParticipation:
+                      !isNotComing && editingStudent.speechParticipation
+                        ? 'Yes'
+                        : 'No',
+                    speechTopic:
+                      !isNotComing && editingStudent.speechParticipation
+                        ? editingStudent.speechTopic || '-------'
+                        : '-------'
+                  };
+                  await updateStudentDetailsInSheet(payload);
+                  onSyncAll({
+                    submissions: submissions.map((s) =>
+                      s.id === payload.id ? { ...s, ...payload } : s
+                    ),
+                    organizers
+                  });
+                  setIsSavingStudentEdit(false);
+                  setEditingStudent(null);
+                }}
+                className="px-4 py-2 rounded-lg text-xs font-bold text-[#151112] bg-[#EAB34B] hover:bg-[#F2C162] cursor-pointer disabled:opacity-60"
+              >
+                {isSavingStudentEdit ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// MAIN APP COMPONENT (Client-Side Routing: '/', '/form', '/status', '/dashboard')
+// ============================================================================
+export default function App() {
+  const [submissions, setSubmissions] = useState<any[]>([]);
+  const [organizers, setOrganizers] = useState<any[]>([]);
+  const [preloadedStatusStudent, setPreloadedStatusStudent] =
+    useState<any>(null);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+
+  const resolveRoute = (pathname: string) => {
+    if (pathname === '/form') return '/form';
+    if (pathname === '/status') return '/status';
+    if (pathname === '/dashboard') return '/dashboard';
+    return '/';
+  };
+
+  const [route, setRoute] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return resolveRoute(window.location.pathname);
+    }
+    return '/';
+  });
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setRoute(resolveRoute(window.location.pathname));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigateTo = (targetPath: string) => {
+    const normalized = resolveRoute(targetPath);
+    if (normalized !== '/status') {
+      setPreloadedStatusStudent(null);
+    }
+    if (normalized === route) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    try {
+      window.history.pushState({}, '', normalized);
+    } catch {
+      // Safe fallback in sandboxed iframe
+    }
+    setRoute(normalized);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSyncAll = (bundle: { submissions: any[]; organizers: any[] }) => {
+    if (Array.isArray(bundle.submissions)) {
+      setSubmissions(bundle.submissions);
+    }
+    if (Array.isArray(bundle.organizers)) {
+      setOrganizers(bundle.organizers);
+    }
+  };
+
+  const handleAddSubmission = (record: any) => {
+    setSubmissions((prev) => [record, ...prev]);
+  };
+
+  const handleUpdateAttendance = (
+    id: string,
+    whatsapp: string,
+    newAttendance: string
+  ) => {
+    const phone10 = normalizePhone10(whatsapp);
+    setSubmissions((prev) =>
+      prev.map((s) =>
+        s.id === id || normalizePhone10(s.whatsapp) === phone10
+          ? { ...s, attendance: newAttendance }
+          : s
+      )
+    );
+  };
+
+  const handleUpdateDetails = (updatedPayload: any) => {
+    const phone10 = normalizePhone10(updatedPayload.whatsapp);
+    setSubmissions((prev) =>
+      prev.map((s) =>
+        s.id === updatedPayload.id || normalizePhone10(s.whatsapp) === phone10
+          ? { ...s, ...updatedPayload }
+          : s
+      )
+    );
+  };
+
+  const handleAutoLoginToStatus = (student: any) => {
+    setPreloadedStatusStudent(student);
+    navigateTo('/status');
+  };
+
+  return (
+    <div className="min-h-screen bg-[#120F10] text-[#FAF6F0] selection:bg-[#EAB34B]/30 selection:text-[#FAF6F0]">
+      {route === '/form' && (
+        <ConfirmationFormPage
+          onNavigate={navigateTo}
+          onOpenLogin={() => setIsLoginModalOpen(true)}
+          submissions={submissions}
+          onAddSubmission={handleAddSubmission}
+          onSyncAll={handleSyncAll}
+          onAutoLoginToStatus={handleAutoLoginToStatus}
+          onUpdateAttendance={handleUpdateAttendance}
+          onUpdateDetails={handleUpdateDetails}
+        />
+      )}
+
+      {route === '/status' && (
+        <StudentStatusPage
+          onNavigate={navigateTo}
+          onOpenLogin={() => setIsLoginModalOpen(true)}
+          submissions={submissions}
+          onSyncAll={handleSyncAll}
+          preloadedStudent={preloadedStatusStudent}
+          onClearPreloaded={() => setPreloadedStatusStudent(null)}
+          onUpdateAttendance={handleUpdateAttendance}
+          onUpdateDetails={handleUpdateDetails}
+        />
+      )}
+
+      {route === '/dashboard' && (
+        <OrganizerDashboardPage
+          onNavigate={navigateTo}
+          onOpenLogin={() => setIsLoginModalOpen(true)}
+          submissions={submissions}
+          organizers={organizers}
+          onSyncAll={handleSyncAll}
+        />
+      )}
+
+      {route === '/' && (
+        <HomePage
+          onNavigate={navigateTo}
+          onOpenLogin={() => setIsLoginModalOpen(true)}
+        />
+      )}
+
+      <LoginChoiceModal
+        isOpen={isLoginModalOpen}
+        onClose={() => setIsLoginModalOpen(false)}
+        onNavigate={navigateTo}
+      />
+    </div>
+  );
+}
