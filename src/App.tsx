@@ -123,6 +123,9 @@ const FULL_ADMIN_PERMISSIONS = {
   exportCsv: true
 };
 
+// Subtle, editorial Indian block-print lattice watermark (stationary on scroll)
+const EDITORIAL_MOTIF_BG = `url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23DAB370' stroke-opacity='0.055' stroke-width='1'%3E%3Cpath d='M60 8 L112 60 L60 112 L8 60 Z'/%3E%3Ccircle cx='60' cy='60' r='26'/%3E%3Ccircle cx='60' cy='60' r='8'/%3E%3Cpath d='M60 0 L60 16 M60 104 L60 120 M0 60 L16 60 M104 60 L120 60'/%3E%3C/g%3E%3C/svg%3E")`;
+
 // ============================================================================
 // GOOGLE SHEETS APPS SCRIPT API HELPERS
 // ============================================================================
@@ -269,6 +272,7 @@ function downloadSouvenirPassImage(student: any) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
+  // Warm Ceremonial Charcoal-Espresso & Terracotta Gradient
   const bgGrad = ctx.createLinearGradient(0, 0, 1080, 680);
   bgGrad.addColorStop(0, '#22191A');
   bgGrad.addColorStop(0.55, '#171213');
@@ -276,18 +280,22 @@ function downloadSouvenirPassImage(student: any) {
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, 1080, 680);
 
+  // Outer Brushed Antique Gold Border
   ctx.strokeStyle = '#DAB370';
   ctx.lineWidth = 4;
   ctx.strokeRect(28, 28, 1024, 624);
 
+  // Inner Hairline Frame
   ctx.strokeStyle = 'rgba(218, 179, 112, 0.32)';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(42, 42, 996, 596);
 
+  // Top Overline
   ctx.fillStyle = '#DAB370';
   ctx.font = 'bold 19px sans-serif';
   ctx.fillText('DAV PUBLIC SCHOOL, KHAGAUL  •  BATCH OF 2026–27', 76, 98);
 
+  // Confirmed Pill Badge on Top Right
   ctx.fillStyle = 'rgba(56, 142, 124, 0.2)';
   ctx.fillRect(820, 68, 184, 42);
   ctx.strokeStyle = 'rgba(110, 203, 184, 0.55)';
@@ -297,6 +305,7 @@ function downloadSouvenirPassImage(student: any) {
   ctx.font = 'bold 18px sans-serif';
   ctx.fillText('✓ CONFIRMED', 845, 95);
 
+  // Main Title
   ctx.fillStyle = '#FAF6F0';
   ctx.font = 'bold 46px Georgia, serif';
   ctx.fillText('Unlock Your Memories', 76, 162);
@@ -305,6 +314,7 @@ function downloadSouvenirPassImage(student: any) {
   ctx.font = '22px sans-serif';
   ctx.fillText('Class 12 Farewell & Blessing Ceremony Keepsake', 76, 198);
 
+  // Dashed Divider
   ctx.save();
   ctx.setLineDash([8, 8]);
   ctx.strokeStyle = 'rgba(218, 179, 112, 0.45)';
@@ -315,6 +325,7 @@ function downloadSouvenirPassImage(student: any) {
   ctx.stroke();
   ctx.restore();
 
+  // Senior Name
   ctx.fillStyle = '#A89F9A';
   ctx.font = 'bold 15px sans-serif';
   ctx.fillText('SENIOR NAME', 76, 272);
@@ -323,6 +334,7 @@ function downloadSouvenirPassImage(student: any) {
   ctx.font = 'bold 42px Georgia, serif';
   ctx.fillText(String(student.fullName || '').toUpperCase(), 76, 320);
 
+  // Class & Stream
   ctx.fillStyle = '#A89F9A';
   ctx.font = 'bold 15px sans-serif';
   ctx.fillText('CLASS & STREAM', 76, 372);
@@ -331,6 +343,7 @@ function downloadSouvenirPassImage(student: any) {
   ctx.font = 'bold 25px sans-serif';
   ctx.fillText(`${student.stream} — Sec ${student.section}`, 76, 404);
 
+  // Attendance
   ctx.fillStyle = '#A89F9A';
   ctx.font = 'bold 15px sans-serif';
   ctx.fillText('RSVP STATUS', 580, 372);
@@ -339,6 +352,7 @@ function downloadSouvenirPassImage(student: any) {
   ctx.font = 'bold 25px sans-serif';
   ctx.fillText(String(student.attendance || 'Confirmed'), 580, 404);
 
+  // Playlist Track
   ctx.fillStyle = '#A89F9A';
   ctx.font = 'bold 15px sans-serif';
   ctx.fillText('YOUR PLAYLIST TRACK', 76, 456);
@@ -352,6 +366,7 @@ function downloadSouvenirPassImage(student: any) {
     486
   );
 
+  // Stage Spotlight
   ctx.fillStyle = '#A89F9A';
   ctx.font = 'bold 15px sans-serif';
   ctx.fillText('STAGE PARTICIPATION', 76, 534);
@@ -365,6 +380,7 @@ function downloadSouvenirPassImage(student: any) {
     562
   );
 
+  // Bottom Fun Note
   ctx.fillStyle = 'rgba(218, 179, 112, 0.1)';
   ctx.fillRect(76, 586, 928, 44);
   ctx.fillStyle = '#E7DFD5';
@@ -411,6 +427,9 @@ function useScrollReveal(
   return [ref, isVisible] as const;
 }
 
+// ============================================================================
+// REUSABLE SCROLL-REVEAL WRAPPER COMPONENT
+// ============================================================================
 function RevealBlock({
   children,
   delay = 0,
@@ -551,7 +570,7 @@ function LoginChoiceModal({
                   Login as Participant
                 </span>
                 <span className="block text-xs text-[#A89F9A] mt-0.5">
-                  Class 12 Seniors — Check status, update RSVP &amp; download pass
+                  Class 12 Seniors — Check status, update details &amp; download pass
                 </span>
               </div>
             </div>
@@ -575,7 +594,7 @@ function LoginChoiceModal({
                   Login as Team Member / Organizer
                 </span>
                 <span className="block text-xs text-[#A89F9A] mt-0.5">
-                  Class 11 Committee — Guest roster, stage acts &amp; permissions
+                  Class 11 Committee — Guest roster, batches, stage acts &amp; permissions
                 </span>
               </div>
             </div>
@@ -652,7 +671,7 @@ function CeremonyTimelineSection({ className = '' }: { className?: string }) {
 
 // ============================================================================
 // COMPONENT: SOUVENIR "UNLOCK YOUR MEMORIES" PASS CARD
-// (WITH LIVE RSVP SWITCHER + EDIT SONG & STAGE DETAILS FOR STUDENTS)
+// (WITH LIVE RSVP SWITCHER + INLINE STUDENT EDIT DETAILS PANEL)
 // ============================================================================
 function UnlockMemoriesPassCard({
   student,
@@ -661,7 +680,16 @@ function UnlockMemoriesPassCard({
 }: {
   student: any;
   onUpdateAttendance?: (id: string, whatsapp: string, newAtt: string) => void;
-  onUpdateDetails?: (updatedPayload: any) => void;
+  onUpdateDetails?: (updated: {
+    id: string;
+    whatsapp: string;
+    attendance: string;
+    favSong: string;
+    singingParticipation: string;
+    songName: string;
+    speechParticipation: string;
+    speechTopic: string;
+  }) => void;
 }) {
   const [selectedAttendance, setSelectedAttendance] = useState(
     student.attendance || "Yes, I'm Coming"
@@ -669,6 +697,7 @@ function UnlockMemoriesPassCard({
   const [isUpdatingRsvp, setIsUpdatingRsvp] = useState(false);
   const [rsvpSavedMsg, setRsvpSavedMsg] = useState('');
 
+  // Inline Edit Details State
   const [isEditingDetails, setIsEditingDetails] = useState(false);
   const [editFavSong, setEditFavSong] = useState(student.favSong || '');
   const [editSinging, setEditSinging] = useState(
@@ -684,6 +713,7 @@ function UnlockMemoriesPassCard({
     student.speechTopic === '-------' ? '' : student.speechTopic || ''
   );
   const [isSavingDetails, setIsSavingDetails] = useState(false);
+  const [detailsError, setDetailsError] = useState('');
   const [detailsSavedMsg, setDetailsSavedMsg] = useState('');
 
   useEffect(() => {
@@ -697,15 +727,7 @@ function UnlockMemoriesPassCard({
     setEditSpeechTopic(
       student.speechTopic === '-------' ? '' : student.speechTopic || ''
     );
-  }, [
-    student.id,
-    student.attendance,
-    student.favSong,
-    student.singingParticipation,
-    student.songName,
-    student.speechParticipation,
-    student.speechTopic
-  ]);
+  }, [student]);
 
   const handleRsvpChange = async (newAttendance: string) => {
     if (newAttendance === selectedAttendance || isUpdatingRsvp) return;
@@ -733,24 +755,37 @@ function UnlockMemoriesPassCard({
     }
   };
 
-  const handleSaveStudentDetails = async (e: React.FormEvent) => {
+  const handleSaveDetails = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSavingDetails(true);
+    setDetailsError('');
     setDetailsSavedMsg('');
 
-    const isNotComing = selectedAttendance === "No, Can't Make It";
-    const singingYes = !isNotComing && editSinging;
-    const speechYes = !isNotComing && editSpeech;
+    if (!editFavSong.trim()) {
+      setDetailsError('Please enter your favourite song.');
+      return;
+    }
+    if (editSinging && !editSongName.trim()) {
+      setDetailsError('Please enter the song you want to sing on stage.');
+      return;
+    }
+    if (editSpeech && !editSpeechTopic.trim()) {
+      setDetailsError('Please enter your speech topic or theme.');
+      return;
+    }
 
+    setIsSavingDetails(true);
+    const isNotComing = selectedAttendance === "No, Can't Make It";
     const payload = {
       id: student.id,
       whatsapp: normalizePhone10(student.whatsapp),
       attendance: selectedAttendance,
       favSong: editFavSong.trim(),
-      singingParticipation: singingYes ? 'Yes' : 'No',
-      songName: singingYes ? editSongName.trim() || '-------' : '-------',
-      speechParticipation: speechYes ? 'Yes' : 'No',
-      speechTopic: speechYes ? editSpeechTopic.trim() || '-------' : '-------'
+      singingParticipation: !isNotComing && editSinging ? 'Yes' : 'No',
+      songName:
+        !isNotComing && editSinging ? editSongName.trim() : '-------',
+      speechParticipation: !isNotComing && editSpeech ? 'Yes' : 'No',
+      speechTopic:
+        !isNotComing && editSpeech ? editSpeechTopic.trim() : '-------'
     };
 
     try {
@@ -761,6 +796,8 @@ function UnlockMemoriesPassCard({
       setIsEditingDetails(false);
       setDetailsSavedMsg('Details updated!');
       setTimeout(() => setDetailsSavedMsg(''), 3500);
+    } catch {
+      setDetailsError('Could not save changes. Please check your connection.');
     } finally {
       setIsSavingDetails(false);
     }
@@ -771,10 +808,9 @@ function UnlockMemoriesPassCard({
     attendance: selectedAttendance
   };
 
-  const isNotComingSelected = selectedAttendance === "No, Can't Make It";
-
   return (
     <div className="relative rounded-2xl bg-gradient-to-br from-[#231B1C] via-[#1A1415] to-[#130E0F] border border-[#DAB370]/55 p-6 sm:p-8 shadow-[0_24px_65px_rgba(0,0,0,0.65)] overflow-hidden text-left">
+      {/* Top Pass Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-dashed border-[#DAB370]/35">
         <div>
           <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#DAB370]">
@@ -792,6 +828,7 @@ function UnlockMemoriesPassCard({
         </span>
       </div>
 
+      {/* Student Details */}
       <div className="py-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
         <div>
           <span className="text-[11px] uppercase tracking-wider text-[#A89F9A] block">
@@ -832,7 +869,146 @@ function UnlockMemoriesPassCard({
         </div>
       </div>
 
-      <div className="rounded-xl bg-[#130F10]/90 border border-[#DAB370]/25 p-4 mb-4">
+      {/* Edit My Details Toggle / Form */}
+      <div className="mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setIsEditingDetails((prev) => !prev);
+              setDetailsError('');
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-[#E6CFA6] bg-[#130F10] hover:bg-[#282122] border border-[#DAB370]/35 transition-colors cursor-pointer"
+          >
+            <Pencil className="w-3.5 h-3.5 text-[#DAB370]" />
+            <span>
+              {isEditingDetails ? 'Close Editor' : 'Edit Song & Stage Details'}
+            </span>
+          </button>
+
+          {detailsSavedMsg && (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#8CE0CE]">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {detailsSavedMsg}
+            </span>
+          )}
+        </div>
+
+        {isEditingDetails && (
+          <form
+            onSubmit={handleSaveDetails}
+            className="rounded-xl bg-[#130F10]/95 border border-[#DAB370]/35 p-4 space-y-3.5 animate-fade-in"
+          >
+            <div>
+              <label className="block text-xs font-semibold text-[#E6CFA6] mb-1">
+                Favourite Song (Ceremony Playlist)
+              </label>
+              <input
+                type="text"
+                value={editFavSong}
+                onChange={(e) => setEditFavSong(e.target.value)}
+                placeholder="Song name & artist"
+                className="w-full px-3.5 py-2.5 rounded-lg bg-[#1A1516] text-[#FAF6F0] placeholder-[#6B615B] text-xs sm:text-sm border border-[#DAB370]/25 focus:border-[#DAB370] focus:outline-none"
+              />
+            </div>
+
+            {selectedAttendance === "No, Can't Make It" ? (
+              <p className="text-xs text-[#A89F9A] italic">
+                Stage performances are paused while your RSVP is set to
+                &ldquo;No, Can&apos;t Make It&rdquo;.
+              </p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-4 pt-1">
+                  <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[#FAF6F0] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editSinging}
+                      onChange={(e) => setEditSinging(e.target.checked)}
+                      className="accent-[#EAB34B] w-4 h-4"
+                    />
+                    <span>Singing on Stage</span>
+                  </label>
+
+                  <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[#FAF6F0] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editSpeech}
+                      onChange={(e) => setEditSpeech(e.target.checked)}
+                      className="accent-[#EAB34B] w-4 h-4"
+                    />
+                    <span>Speech on Stage</span>
+                  </label>
+                </div>
+
+                {editSinging && (
+                  <div>
+                    <label className="block text-xs font-semibold text-[#E6CFA6] mb-1">
+                      Song You&apos;ll Sing
+                    </label>
+                    <input
+                      type="text"
+                      value={editSongName}
+                      onChange={(e) => setEditSongName(e.target.value)}
+                      placeholder="e.g., Tera Yaar Hoon Main — Arijit Singh"
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[#1A1516] text-[#FAF6F0] placeholder-[#6B615B] text-xs sm:text-sm border border-[#DAB370]/25 focus:border-[#DAB370] focus:outline-none"
+                    />
+                  </div>
+                )}
+
+                {editSpeech && (
+                  <div>
+                    <label className="block text-xs font-semibold text-[#E6CFA6] mb-1">
+                      Speech Topic / Theme
+                    </label>
+                    <input
+                      type="text"
+                      value={editSpeechTopic}
+                      onChange={(e) => setEditSpeechTopic(e.target.value)}
+                      placeholder="e.g., 14 Years at DAV Khagaul"
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[#1A1516] text-[#FAF6F0] placeholder-[#6B615B] text-xs sm:text-sm border border-[#DAB370]/25 focus:border-[#DAB370] focus:outline-none"
+                    />
+                  </div>
+                )}
+              </>
+            )}
+
+            {detailsError && (
+              <p className="text-xs text-rose-400 flex items-center gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{detailsError}</span>
+              </p>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setIsEditingDetails(false)}
+                className="px-3.5 py-2 rounded-lg text-xs text-[#C4BCB6] bg-white/5 hover:bg-white/10 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingDetails}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-[#151112] bg-[#EAB34B] hover:bg-[#F2C162] disabled:opacity-60 cursor-pointer"
+              >
+                {isSavingDetails ? (
+                  <>
+                    <Clock className="w-3.5 h-3.5 animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <span>Save Changes</span>
+                )}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+
+      {/* Interactive RSVP Status Switcher */}
+      <div className="rounded-xl bg-[#130F10]/90 border border-[#DAB370]/25 p-4 mb-5">
         <div className="flex items-center justify-between gap-2 mb-2.5">
           <span className="text-xs font-semibold text-[#E6CFA6]">
             Plans changed? Update your attendance anytime:
@@ -874,128 +1050,7 @@ function UnlockMemoriesPassCard({
         </div>
       </div>
 
-      {/* Inline Student Edit Song & Stage Details Panel */}
-      <div className="rounded-xl bg-[#130F10]/90 border border-[#DAB370]/25 p-4 mb-5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-[#E6CFA6]">
-              Want to update your song or stage act?
-            </span>
-            {detailsSavedMsg && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8CE0CE]">
-                <CheckCircle2 className="w-3 h-3" />
-                {detailsSavedMsg}
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsEditingDetails((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#DAB370]/15 hover:bg-[#DAB370]/30 text-[#E6CFA6] border border-[#DAB370]/40 transition-colors cursor-pointer shrink-0"
-          >
-            <Pencil className="w-3 h-3" />
-            <span>{isEditingDetails ? 'Close' : 'Edit Details'}</span>
-          </button>
-        </div>
-
-        {isEditingDetails && (
-          <form
-            onSubmit={handleSaveStudentDetails}
-            className="mt-4 pt-4 border-t border-[#DAB370]/15 space-y-3 text-xs animate-fade-in"
-          >
-            <div>
-              <label className="block text-[#C4BCB6] mb-1">
-                Favourite Song (Ceremony Playlist)
-              </label>
-              <input
-                type="text"
-                value={editFavSong}
-                onChange={(e) => setEditFavSong(e.target.value)}
-                placeholder="Song name & artist"
-                className="w-full px-3 py-2 rounded-lg bg-[#1A1516] text-[#FAF6F0] placeholder-[#6B615B] border border-[#DAB370]/25 focus:border-[#DAB370] focus:outline-none"
-              />
-            </div>
-
-            {isNotComingSelected ? (
-              <p className="text-[11px] text-[#EAB34B] bg-[#EAB34B]/10 border border-[#EAB34B]/30 rounded-lg px-3 py-2">
-                Since your RSVP is set to &ldquo;No, Can&apos;t Make It&rdquo;,
-                stage performances are disabled. Switch your attendance above if
-                you want to perform!
-              </p>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center gap-4 pt-1">
-                  <label className="inline-flex items-center gap-1.5 text-[#FAF6F0] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editSinging}
-                      onChange={(e) => setEditSinging(e.target.checked)}
-                    />
-                    <span>Singing on stage</span>
-                  </label>
-
-                  <label className="inline-flex items-center gap-1.5 text-[#FAF6F0] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editSpeech}
-                      onChange={(e) => setEditSpeech(e.target.checked)}
-                    />
-                    <span>Delivering a speech</span>
-                  </label>
-                </div>
-
-                {editSinging && (
-                  <div>
-                    <label className="block text-[#C4BCB6] mb-1">
-                      Song Name You&apos;ll Sing
-                    </label>
-                    <input
-                      type="text"
-                      value={editSongName}
-                      onChange={(e) => setEditSongName(e.target.value)}
-                      placeholder="e.g., Tera Yaar Hoon Main — Arijit Singh"
-                      className="w-full px-3 py-2 rounded-lg bg-[#1A1516] text-[#FAF6F0] placeholder-[#6B615B] border border-[#DAB370]/25 focus:border-[#DAB370] focus:outline-none"
-                    />
-                  </div>
-                )}
-
-                {editSpeech && (
-                  <div>
-                    <label className="block text-[#C4BCB6] mb-1">
-                      Speech Topic / Theme
-                    </label>
-                    <input
-                      type="text"
-                      value={editSpeechTopic}
-                      onChange={(e) => setEditSpeechTopic(e.target.value)}
-                      placeholder="e.g., Memories at DAV Khagaul"
-                      className="w-full px-3 py-2 rounded-lg bg-[#1A1516] text-[#FAF6F0] placeholder-[#6B615B] border border-[#DAB370]/25 focus:border-[#DAB370] focus:outline-none"
-                    />
-                  </div>
-                )}
-              </>
-            )}
-
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setIsEditingDetails(false)}
-                className="px-3.5 py-2 rounded-lg text-xs text-[#C4BCB6] bg-white/5 hover:bg-white/10 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isSavingDetails}
-                className="px-4 py-2 rounded-lg text-xs font-bold text-[#151112] bg-[#EAB34B] hover:bg-[#F2C162] cursor-pointer disabled:opacity-60"
-              >
-                {isSavingDetails ? 'Saving...' : 'Save Changes'}
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
-
+      {/* Fun Stress-Free Note */}
       <div className="rounded-xl bg-[#DAB370]/10 border border-[#DAB370]/25 p-4 mb-5 flex items-start gap-3">
         <BookHeart className="w-5 h-5 text-[#DAB370] shrink-0 mt-0.5" />
         <p className="text-xs sm:text-sm text-[#E6CFA6] leading-relaxed">
@@ -1007,6 +1062,7 @@ function UnlockMemoriesPassCard({
         </p>
       </div>
 
+      {/* Bottom Download Action */}
       <div className="pt-4 border-t border-dashed border-[#DAB370]/35 flex flex-col sm:flex-row items-center justify-between gap-3">
         <span className="text-xs text-[#A89F9A]">
           DAV Public School, Khagaul • Batch 2026–27
@@ -1026,7 +1082,7 @@ function UnlockMemoriesPassCard({
 }
 
 // ============================================================================
-// STICKY BOTTOM YELLOW LOGIN PILL & SHARED FOOTER
+// COMPONENT: MINIMAL STICKY BOTTOM YELLOW LOGIN PILL (NETLIFY-SAFE)
 // ============================================================================
 function StickyBottomLoginPill({
   isHidden,
@@ -1061,6 +1117,9 @@ function StickyBottomLoginPill({
   );
 }
 
+// ============================================================================
+// SHARED TWO-LINE EDITORIAL FOOTER
+// ============================================================================
 function EditorialFooter({
   onNavigate,
   onOpenLogin
@@ -1136,7 +1195,9 @@ function HomePage({
       ([entry]) => {
         setHideBottomBar(entry.isIntersecting);
       },
-      { threshold: 0.15 }
+      {
+        threshold: 0.15
+      }
     );
 
     observer.observe(target);
@@ -1360,7 +1421,7 @@ function ConfirmationFormPage({
   onSyncAll: (bundle: { submissions: any[]; organizers: any[] }) => void;
   onAutoLoginToStatus: (student: any) => void;
   onUpdateAttendance: (id: string, whatsapp: string, newAtt: string) => void;
-  onUpdateDetails: (updatedPayload: any) => void;
+  onUpdateDetails: (updated: any) => void;
 }) {
   const [formData, setFormData] = useState({
     fullName: '',
@@ -1383,17 +1444,7 @@ function ConfirmationFormPage({
   const [submittedRecord, setSubmittedRecord] = useState<any>(null);
 
   const handleFieldChange = (field: string, value: any) => {
-    setFormData((prev) => {
-      const next = { ...prev, [field]: value };
-      if (field === 'attendance' && value === "No, Can't Make It") {
-        next.singingParticipation = false;
-        next.songName = '';
-        next.speechParticipation = false;
-        next.speechTopic = '';
-        next.justEnjoying = true;
-      }
-      return next;
-    });
+    setFormData((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: null }));
     }
@@ -1648,12 +1699,12 @@ function ConfirmationFormPage({
                   onUpdateAttendance(id, whatsapp, newAtt);
                 }
               }}
-              onUpdateDetails={(updatedPayload) => {
+              onUpdateDetails={(updated) => {
                 setSubmittedRecord((prev: any) =>
-                  prev ? { ...prev, ...updatedPayload } : prev
+                  prev ? { ...prev, ...updated } : prev
                 );
                 if (onUpdateDetails) {
-                  onUpdateDetails(updatedPayload);
+                  onUpdateDetails(updated);
                 }
               }}
             />
@@ -1977,19 +2028,11 @@ function ConfirmationFormPage({
                   </p>
                 </div>
 
-                {formData.attendance === "No, Can't Make It" && (
-                  <p className="text-xs text-[#EAB34B] bg-[#EAB34B]/10 border border-[#EAB34B]/30 rounded-xl px-3.5 py-2.5">
-                    Since you can&apos;t make it, stage performances are
-                    disabled. Still sending your playlist song &amp; wishes!
-                  </p>
-                )}
-
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <button
                     type="button"
-                    disabled={formData.attendance === "No, Can't Make It"}
                     onClick={handleToggleSinging}
-                    className={`flex flex-col p-3.5 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                    className={`flex flex-col p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
                       formData.singingParticipation
                         ? 'bg-[#DAB370]/15 border-[#DAB370]'
                         : 'bg-[#120F10] border-[#DAB370]/20 hover:border-[#DAB370]/50'
@@ -2025,9 +2068,8 @@ function ConfirmationFormPage({
 
                   <button
                     type="button"
-                    disabled={formData.attendance === "No, Can't Make It"}
                     onClick={handleToggleSpeech}
-                    className={`flex flex-col p-3.5 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                    className={`flex flex-col p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
                       formData.speechParticipation
                         ? 'bg-[#DAB370]/15 border-[#DAB370]'
                         : 'bg-[#120F10] border-[#DAB370]/20 hover:border-[#DAB370]/50'
@@ -2235,7 +2277,7 @@ function StudentStatusPage({
   preloadedStudent: any;
   onClearPreloaded: () => void;
   onUpdateAttendance: (id: string, whatsapp: string, newAtt: string) => void;
-  onUpdateDetails: (updatedPayload: any) => void;
+  onUpdateDetails: (updated: any) => void;
 }) {
   const [whatsappInput, setWhatsappInput] = useState(
     preloadedStudent ? normalizePhone10(preloadedStudent.whatsapp) : ''
@@ -2289,7 +2331,7 @@ function StudentStatusPage({
           onSyncAll(bundle);
         }
       } catch {
-        // Fallback to local cache
+        // Fallback to cached submissions
       }
 
       const matchedRecord = latestList.find(
@@ -2347,7 +2389,7 @@ function StudentStatusPage({
               </h1>
               <p className="text-xs sm:text-sm text-[#C4BCB6] mt-2">
                 Enter your 10-digit WhatsApp number to check your status, update
-                your attendance or stage details, and unlock your keepsake pass.
+                your attendance or song/stage details, and download your pass.
               </p>
             </div>
 
@@ -2429,17 +2471,17 @@ function StudentStatusPage({
                       onUpdateAttendance(id, whatsapp, newAtt);
                     }
                   }}
-                  onUpdateDetails={(updatedPayload) => {
+                  onUpdateDetails={(updated) => {
                     setLookupResult((prev: any) =>
                       prev && prev.record
                         ? {
                             ...prev,
-                            record: { ...prev.record, ...updatedPayload }
+                            record: { ...prev.record, ...updated }
                           }
                         : prev
                     );
                     if (onUpdateDetails) {
-                      onUpdateDetails(updatedPayload);
+                      onUpdateDetails(updated);
                     }
                   }}
                 />
@@ -2457,7 +2499,9 @@ function StudentStatusPage({
 
                   <p className="text-sm text-[#C4BCB6] max-w-md mx-auto mb-6 leading-relaxed">
                     We couldn’t find an entry registered with WhatsApp{' '}
-                    <strong className="text-[#FAF6F0]">+91 {whatsappInput}</strong>
+                    <strong className="text-[#FAF6F0]">
+                      +91 {whatsappInput}
+                    </strong>
                     . Fill out the quick form now to confirm your spot!
                   </p>
 
@@ -2485,7 +2529,7 @@ function StudentStatusPage({
 
 // ============================================================================
 // PAGE 4: MULTI-LEVEL PERMISSION ORGANIZER DASHBOARD ('/dashboard')
-// (WITH BATCH / PAGINATION SPLITTER: ALL, 5, 10, 15, 20 PER BATCH)
+// (WITH BATCH / PAGINATION SPLITTER)
 // ============================================================================
 function OrganizerDashboardPage({
   onNavigate,
@@ -2519,9 +2563,13 @@ function OrganizerDashboardPage({
 
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Batch / Pagination Splitter State (0 = Show All)
-  const [batchSize, setBatchSize] = useState<number>(0);
+  // Batch / Pagination State
+  const [batchSize, setBatchSize] = useState<number>(0); // 0 = All
   const [currentBatch, setCurrentBatch] = useState<number>(1);
+
+  useEffect(() => {
+    setCurrentBatch(1);
+  }, [activeFilter, searchQuery, batchSize]);
 
   // Master Admin Organizer Manager State
   const [showOrgManager, setShowOrgManager] = useState(false);
@@ -2536,11 +2584,6 @@ function OrganizerDashboardPage({
   // Master Admin Edit Student Details Modal State
   const [editingStudent, setEditingStudent] = useState<any | null>(null);
   const [isSavingStudentEdit, setIsSavingStudentEdit] = useState(false);
-
-  // Reset to Batch 1 whenever filter, search, or batchSize changes
-  useEffect(() => {
-    setCurrentBatch(1);
-  }, [activeFilter, searchQuery, batchSize]);
 
   const loadFromGoogleSheet = async () => {
     setIsLoadingRows(true);
@@ -2946,7 +2989,7 @@ function OrganizerDashboardPage({
     );
   });
 
-  // Batch / Pagination Calculations
+  // Batch / Pagination Slice
   const totalBatches =
     batchSize > 0 ? Math.max(1, Math.ceil(filteredRows.length / batchSize)) : 1;
   const safeBatch = Math.min(currentBatch, totalBatches);
@@ -3047,6 +3090,7 @@ function OrganizerDashboardPage({
       </header>
 
       <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-8 space-y-8">
+        {/* MASTER ADMIN ORGANIZER ACCESS MANAGER PANEL */}
         {isMaster && showOrgManager && (
           <section className="rounded-2xl bg-[#1A1516]/95 backdrop-blur-md border border-[#DAB370]/45 p-6 sm:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.65)] animate-fade-in">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b border-[#DAB370]/20">
@@ -3329,7 +3373,7 @@ function OrganizerDashboardPage({
           )}
         </div>
 
-        {/* FILTER, SEARCH & BATCH SPLITTER PANEL */}
+        {/* FILTER PILLS, BATCH SPLITTER & SEARCH BAR */}
         <div className="rounded-2xl bg-[#1A1516]/95 border border-[#DAB370]/25 p-5 sm:p-7 shadow-[0_20px_55px_rgba(0,0,0,0.5)]">
           <div className="flex flex-col gap-4 mb-6">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -3340,15 +3384,16 @@ function OrganizerDashboardPage({
                     {filteredRows.length === 0
                       ? '0'
                       : batchSize > 0
-                        ? `${startIndex + 1}–${endIndex}`
-                        : filteredRows.length}
+                      ? `${startIndex + 1}–${endIndex}`
+                      : filteredRows.length}
                   </strong>{' '}
                   of{' '}
                   <strong className="text-[#FAF6F0]">
                     {filteredRows.length}
                   </strong>{' '}
-                  matching ({totalSubmissions} total)
+                  {activeFilter.group !== 'all' ? 'filtered ' : ''}seniors
                 </span>
+
                 {activeFilter.group !== 'all' && (
                   <span className="px-2.5 py-0.5 rounded-md bg-[#DAB370]/15 text-[#DAB370] border border-[#DAB370]/35 font-semibold">
                     Filter: {activeFilter.value}
@@ -3358,40 +3403,41 @@ function OrganizerDashboardPage({
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                 {/* Batch Size Selector */}
-                <div className="flex items-center gap-1.5 bg-[#120F10] border border-[#DAB370]/25 rounded-xl px-2.5 py-1.5 shrink-0">
-                  <span className="text-[11px] font-semibold text-[#DAB370] whitespace-nowrap">
-                    Split in:
+                <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#120F10] border border-[#DAB370]/25 text-xs">
+                  <span className="text-[#A89F9A] whitespace-nowrap">
+                    Batch:
                   </span>
-                  {[
-                    { value: 0, label: 'All' },
-                    { value: 5, label: '5' },
-                    { value: 10, label: '10' },
-                    { value: 15, label: '15' },
-                    { value: 20, label: '20' }
-                  ].map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setBatchSize(opt.value)}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
-                        batchSize === opt.value
-                          ? 'bg-[#EAB34B] text-[#151112]'
-                          : 'text-[#C4BCB6] hover:text-[#FAF6F0] hover:bg-white/5'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                  <select
+                    value={batchSize}
+                    onChange={(e) => setBatchSize(Number(e.target.value))}
+                    className="bg-transparent text-[#E6CFA6] font-semibold focus:outline-none cursor-pointer"
+                  >
+                    <option value={0} className="bg-[#120F10] text-[#FAF6F0]">
+                      All
+                    </option>
+                    <option value={10} className="bg-[#120F10] text-[#FAF6F0]">
+                      10 / batch
+                    </option>
+                    <option value={20} className="bg-[#120F10] text-[#FAF6F0]">
+                      20 / batch
+                    </option>
+                    <option value={30} className="bg-[#120F10] text-[#FAF6F0]">
+                      30 / batch
+                    </option>
+                    <option value={50} className="bg-[#120F10] text-[#FAF6F0]">
+                      50 / batch
+                    </option>
+                  </select>
                 </div>
 
-                <div className="relative w-full sm:w-64">
+                <div className="relative w-full sm:w-72">
                   <Search className="w-4 h-4 text-[#8E847E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search visible details..."
-                    className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#120F10] text-[#FAF6F0] placeholder-[#6B615B] text-xs sm:text-sm border border-[#DAB370]/25 focus:border-[#DAB370] focus:outline-none"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#120F10] text-[#FAF6F0] placeholder-[#6B615B] text-xs sm:text-sm border border-[#DAB370]/25 focus:border-[#DAB370] focus:outline-none"
                   />
                 </div>
               </div>
@@ -3493,59 +3539,6 @@ function OrganizerDashboardPage({
                 </>
               )}
             </div>
-
-            {/* Batch Navigation Bar (Shown when Split mode is active) */}
-            {batchSize > 0 && filteredRows.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#120F10] border border-[#DAB370]/30">
-                <button
-                  type="button"
-                  disabled={safeBatch <= 1}
-                  onClick={() => setCurrentBatch((b) => Math.max(1, b - 1))}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1E191A] hover:bg-[#282122] text-[#E6CFA6] border border-[#DAB370]/25 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  <span>Prev</span>
-                </button>
-
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
-                  {Array.from({ length: totalBatches }, (_, idx) => {
-                    const bNum = idx + 1;
-                    const bStart = idx * batchSize + 1;
-                    const bEnd = Math.min(
-                      (idx + 1) * batchSize,
-                      filteredRows.length
-                    );
-                    const active = bNum === safeBatch;
-                    return (
-                      <button
-                        key={bNum}
-                        type="button"
-                        onClick={() => setCurrentBatch(bNum)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
-                          active
-                            ? 'bg-[#EAB34B] text-[#151112] border-[#EAB34B]'
-                            : 'bg-white/[0.03] text-[#C4BCB6] border-white/10 hover:border-[#DAB370]/50'
-                        }`}
-                      >
-                        Batch {bNum} ({bStart}–{bEnd})
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <button
-                  type="button"
-                  disabled={safeBatch >= totalBatches}
-                  onClick={() =>
-                    setCurrentBatch((b) => Math.min(totalBatches, b + 1))
-                  }
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1E191A] hover:bg-[#282122] text-[#E6CFA6] border border-[#DAB370]/25 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
           </div>
 
           {isLoadingRows && submissions.length === 0 ? (
@@ -3564,7 +3557,6 @@ function OrganizerDashboardPage({
               {displayedRows.map((student, idx) => {
                 const singing = isYes(student.singingParticipation);
                 const speech = isYes(student.speechParticipation);
-                const rowNumber = startIndex + idx + 1;
 
                 return (
                   <div
@@ -3574,8 +3566,8 @@ function OrganizerDashboardPage({
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start lg:items-center">
                       <div className="lg:col-span-5 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[11px] font-mono font-bold text-[#DAB370] bg-[#DAB370]/10 border border-[#DAB370]/25 px-1.5 py-0.5 rounded">
-                            #{rowNumber}
+                          <span className="text-[11px] font-mono text-[#A89F9A] bg-white/[0.04] border border-white/10 px-1.5 py-0.5 rounded">
+                            #{startIndex + idx + 1}
                           </span>
                           <h3 className="font-serif-display text-lg font-bold text-[#FAF6F0]">
                             {student.fullName}
@@ -3699,6 +3691,41 @@ function OrganizerDashboardPage({
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {/* Batch Pagination Footer */}
+          {batchSize > 0 && filteredRows.length > batchSize && (
+            <div className="mt-6 pt-5 border-t border-[#DAB370]/15 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-[#A89F9A]">
+                Batch{' '}
+                <strong className="text-[#FAF6F0]">{safeBatch}</strong> of{' '}
+                <strong className="text-[#FAF6F0]">{totalBatches}</strong>
+              </span>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safeBatch <= 1}
+                  onClick={() => setCurrentBatch((b) => Math.max(1, b - 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#120F10] border border-[#DAB370]/25 text-[#E6CFA6] hover:border-[#DAB370]/60 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Prev</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={safeBatch >= totalBatches}
+                  onClick={() =>
+                    setCurrentBatch((b) => Math.min(totalBatches, b + 1))
+                  }
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#120F10] border border-[#DAB370]/25 text-[#E6CFA6] hover:border-[#DAB370]/60 disabled:opacity-40 cursor-pointer"
+                >
+                  <span>Next</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -3937,59 +3964,111 @@ export default function App() {
     try {
       window.history.pushState({}, '', normalized);
     } catch {
-      // Safe fallback in sandboxed iframe
+      // Safe fallback in sandboxed iframe environments
     }
     setRoute(normalized);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSyncAll = (bundle: { submissions: any[]; organizers: any[] }) => {
-    if (Array.isArray(bundle.submissions)) {
-      setSubmissions(bundle.submissions);
-    }
-    if (Array.isArray(bundle.organizers)) {
-      setOrganizers(bundle.organizers);
-    }
+  const handleSyncAll = (bundle: {
+    submissions: any[];
+    organizers: any[];
+  }) => {
+    setSubmissions(bundle.submissions);
+    setOrganizers(bundle.organizers);
   };
 
-  const handleAddSubmission = (record: any) => {
-    setSubmissions((prev) => [record, ...prev]);
+  const handleAddSubmission = (newRecord: any) => {
+    setSubmissions((prev) => [newRecord, ...prev]);
   };
 
-  const handleUpdateAttendance = (
+  const handleUpdateAttendanceLocally = (
     id: string,
     whatsapp: string,
     newAttendance: string
   ) => {
     const phone10 = normalizePhone10(whatsapp);
     setSubmissions((prev) =>
-      prev.map((s) =>
-        s.id === id || normalizePhone10(s.whatsapp) === phone10
-          ? { ...s, attendance: newAttendance }
-          : s
+      prev.map((item) =>
+        item.id === id || normalizePhone10(item.whatsapp) === phone10
+          ? { ...item, attendance: newAttendance }
+          : item
       )
     );
   };
 
-  const handleUpdateDetails = (updatedPayload: any) => {
-    const phone10 = normalizePhone10(updatedPayload.whatsapp);
+  const handleUpdateDetailsLocally = (updated: {
+    id: string;
+    whatsapp: string;
+    attendance: string;
+    favSong: string;
+    singingParticipation: string;
+    songName: string;
+    speechParticipation: string;
+    speechTopic: string;
+  }) => {
+    const phone10 = normalizePhone10(updated.whatsapp);
     setSubmissions((prev) =>
-      prev.map((s) =>
-        s.id === updatedPayload.id || normalizePhone10(s.whatsapp) === phone10
-          ? { ...s, ...updatedPayload }
-          : s
+      prev.map((item) =>
+        item.id === updated.id || normalizePhone10(item.whatsapp) === phone10
+          ? { ...item, ...updated }
+          : item
       )
     );
   };
 
-  const handleAutoLoginToStatus = (student: any) => {
-    setPreloadedStatusStudent(student);
-    navigateTo('/status');
+  const handleAutoLoginToStatus = (existingStudent: any) => {
+    setPreloadedStatusStudent(existingStudent);
+    try {
+      window.history.pushState({}, '', '/status');
+    } catch {
+      // Safe fallback
+    }
+    setRoute('/status');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <div className="min-h-screen bg-[#120F10] text-[#FAF6F0] selection:bg-[#EAB34B]/30 selection:text-[#FAF6F0]">
-      {route === '/form' && (
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+
+        body {
+          font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+          background-color: #120F10;
+          background-image:
+            radial-gradient(circle at 18% 12%, rgba(201, 93, 62, 0.12), transparent 44%),
+            radial-gradient(circle at 82% 85%, rgba(218, 179, 112, 0.08), transparent 46%),
+            ${EDITORIAL_MOTIF_BG};
+          background-attachment: fixed;
+          background-size: auto, auto, 120px 120px;
+          color: #FAF6F0;
+          margin: 0;
+          padding: 0;
+          -webkit-font-smoothing: antialiased;
+        }
+
+        .font-serif-display {
+          font-family: 'Playfair Display', Georgia, serif;
+        }
+
+        @keyframes fadeIn {
+          from {
+            opacity: 0;
+            transform: translateY(10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        .animate-fade-in {
+          animation: fadeIn 0.55s ease-out forwards;
+        }
+      `}</style>
+
+      {route === '/form' ? (
         <ConfirmationFormPage
           onNavigate={navigateTo}
           onOpenLogin={() => setIsLoginModalOpen(true)}
@@ -3997,12 +4076,10 @@ export default function App() {
           onAddSubmission={handleAddSubmission}
           onSyncAll={handleSyncAll}
           onAutoLoginToStatus={handleAutoLoginToStatus}
-          onUpdateAttendance={handleUpdateAttendance}
-          onUpdateDetails={handleUpdateDetails}
+          onUpdateAttendance={handleUpdateAttendanceLocally}
+          onUpdateDetails={handleUpdateDetailsLocally}
         />
-      )}
-
-      {route === '/status' && (
+      ) : route === '/status' ? (
         <StudentStatusPage
           onNavigate={navigateTo}
           onOpenLogin={() => setIsLoginModalOpen(true)}
@@ -4010,12 +4087,10 @@ export default function App() {
           onSyncAll={handleSyncAll}
           preloadedStudent={preloadedStatusStudent}
           onClearPreloaded={() => setPreloadedStatusStudent(null)}
-          onUpdateAttendance={handleUpdateAttendance}
-          onUpdateDetails={handleUpdateDetails}
+          onUpdateAttendance={handleUpdateAttendanceLocally}
+          onUpdateDetails={handleUpdateDetailsLocally}
         />
-      )}
-
-      {route === '/dashboard' && (
+      ) : route === '/dashboard' ? (
         <OrganizerDashboardPage
           onNavigate={navigateTo}
           onOpenLogin={() => setIsLoginModalOpen(true)}
@@ -4023,9 +4098,7 @@ export default function App() {
           organizers={organizers}
           onSyncAll={handleSyncAll}
         />
-      )}
-
-      {route === '/' && (
+      ) : (
         <HomePage
           onNavigate={navigateTo}
           onOpenLogin={() => setIsLoginModalOpen(true)}
@@ -4037,6 +4110,6 @@ export default function App() {
         onClose={() => setIsLoginModalOpen(false)}
         onNavigate={navigateTo}
       />
-    </div>
+    </>
   );
 }
